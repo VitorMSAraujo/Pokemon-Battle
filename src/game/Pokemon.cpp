@@ -1,13 +1,35 @@
 #include "game/Pokemon.hpp"
 
+#include <algorithm>
 #include <cctype>
 #include <filesystem>
 #include <iostream>
+#include <map>
 
 namespace {
 
-// Altura (em unidades da cena) que todos os Pokémon passam a ter.
-constexpr float ALTURA_ALVO = 2.0f;
+// Altura de cada Pokémon na cena (em unidades). A chave é o nome do arquivo .glb
+// sem a extensão, em minúsculas. Ajuste os valores a olho até ficar bom.
+// Pokémon que não estiverem na lista usam ALTURA_PADRAO.
+const std::map<std::string, float> ALTURAS = {
+    {"pikachu",          0.9f},
+    {"mimikyu",          0.8f},
+    {"lucario",          1.6f},
+    {"hisuian_samurott", 2.0f},
+    {"garchomp",         2.3f},
+    {"charizard",        2.4f},
+    {"mega_charizard_x", 2.5f},
+    {"snorlax",          2.8f},
+};
+constexpr float ALTURA_PADRAO = 2.0f;
+
+float alturaDaEspecie(const std::string& path) {
+    std::string chave = std::filesystem::path(path).stem().string();
+    std::transform(chave.begin(), chave.end(), chave.begin(),
+                   [](unsigned char c) { return std::tolower(c); });
+    auto it = ALTURAS.find(chave);
+    return it != ALTURAS.end() ? it->second : ALTURA_PADRAO;
+}
 
 // "hisuian_samurott.glb" -> "Hisuian Samurott"
 std::string nomeBonito(const std::string& path) {
@@ -44,12 +66,12 @@ bool Pokemon::load(const std::string& path) {
     }
     novo->update(0.0f);
 
-    // Normaliza o tamanho: mesma altura para todos e pés em y = 0
+    // Normaliza o tamanho: altura própria de cada espécie e pés em y = 0
     Vec3 mn, mx;
     float novaEscala = 1.0f;
     Vec3 novoPivot{0.0f, 0.0f, 0.0f};
     if (novo->computeBounds(mn, mx) && (mx.y - mn.y) > 1e-4f) {
-        novaEscala = ALTURA_ALVO / (mx.y - mn.y);
+        novaEscala = alturaDaEspecie(path) / (mx.y - mn.y);
         novoPivot = {(mn.x + mx.x) * 0.5f, mn.y, (mn.z + mx.z) * 0.5f};
         std::cout << "  altura original: " << (mx.y - mn.y) << " -> escala aplicada: " << novaEscala << "\n";
     } else {
