@@ -84,12 +84,45 @@ bool Pokemon::load(const std::string& path) {
     baseScale = novaEscala;
     pivot = novoPivot;
     animTime = 0.0f;
+    animationLoop = true;
+
+    // Inicializa os dados de batalha
+    hpMax = 100;
+    hp = hpMax;
+    state = PokemonState::Idle;
+
+    // Golpes iniciais do Pokémon
+    moves = {
+        {"Investida", "Normal", 20, {}},
+        {"Pulso de Energia", "Normal", 30, {}}
+    };
+    std::cout << "\nDados de batalha:\n";
+    std::cout << "Pokemon: " << name << "\n";
+    std::cout << "HP: " << hp << "/" << hpMax << "\n";
+
+    for (const auto& move : moves) {
+        std::cout << "Golpe: " << move.name
+                << " | Dano: " << move.baseDamage
+                << "\n";
+    }
+
     return true;
 }
 
 void Pokemon::update(float dt) {
     if (!model) return;
+
     animTime += dt;
+
+    // Retorna ao repouso quando uma animacao nao repetitiva termina
+    if (!animationLoop && animTime >= model->getDuration()) {
+        animationLoop = true;
+
+        if (!playAnimation("Battle Idle")) {
+            playAnimation("Idle");
+        }
+    }
+
     model->update(animTime);
 }
 
@@ -100,9 +133,24 @@ void Pokemon::applyPlacement() const {
     glScalef(baseScale, baseScale, baseScale);
     glTranslatef(-pivot.x, -pivot.y, -pivot.z);
 }
+bool Pokemon::playAnimation(const std::string& animation, bool loop) {
+    if (!model) return false;
+
+    int idx = model->findAnimationByName(animation);
+
+    if (idx < 0) {
+        std::cout << "Animacao nao encontrada: " << animation << "\n";
+        return false;
+    }
+
+    selectAnimation(idx);
+    animationLoop = loop;
+
+    return true;
+}
 
 void Pokemon::drawOpaque() const {
-    if (!model) return;
+    if (!model || state == PokemonState::Fainted) return;
     glPushMatrix();
         applyPlacement();
         model->drawOpaque();
@@ -110,7 +158,7 @@ void Pokemon::drawOpaque() const {
 }
 
 void Pokemon::drawTranslucent() const {
-    if (!model) return;
+    if (!model || state == PokemonState::Fainted) return;
     glPushMatrix();
         applyPlacement();
         model->drawTranslucent();
@@ -123,6 +171,7 @@ void Pokemon::selectAnimation(int idx) {
     if (n <= 0) return;
     idx = ((idx % n) + n) % n;
     animTime = 0.0f;
+    animationLoop = true;
     model->selectAnimation(idx);
     model->update(0.0f);
 }

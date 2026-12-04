@@ -24,6 +24,8 @@
 #include "game/Pokemon.hpp"
 #include "gfx/Camera.hpp"
 #include "gfx/Lighting.hpp"
+#include "game/Battle.hpp"
+#include "gfx/Hud.hpp"
 
 struct AppOptions {
     // Caminhos dos .glb do jogador e do oponente ("" = usa o primeiro de cada time)
@@ -75,10 +77,13 @@ private:
 
     Pokemon player;     // lado esquerdo
     Pokemon opponent;   // lado direito
+    Battle battle{player, opponent};
     Camera camera;
     Lighting lighting;
     Arena arena;
     Input input;
+
+    Hud hud;
 
     std::vector<std::string> roster[2];   // .glb disponíveis para cada lado
     int rosterIdx[2]{0, 0};

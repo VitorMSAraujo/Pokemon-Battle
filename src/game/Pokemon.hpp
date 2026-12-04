@@ -38,6 +38,13 @@ public:
     int animationCount() const;
     int animationIndex() const;
     const char* animationName() const;
+    bool playAnimation(const std::string& animation, bool loop = true);
+    bool isPlayingOnce() const {
+        return !animationLoop;
+    }
+    float animationDuration() const {
+        return model ? model->getDuration() : 0.0f;
+    }
 
     // --- Posição e orientação no mundo ---
     Transform transform;
@@ -54,6 +61,8 @@ private:
 
     std::unique_ptr<Model> model;
     float animTime{0.0f};
+    bool animationLoop{true};
     float baseScale{1.0f};              // escala que normaliza a altura do modelo
     Vec3 pivot{0.0f, 0.0f, 0.0f};       // centro (x, z) e base (y) do modelo original
+    
 };

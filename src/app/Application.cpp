@@ -160,7 +160,11 @@ void Application::printHelp() {
                  "  O / o ... modelo anterior / próximo do oponente (direita)\n"
                  "  A / a ... animação anterior / próxima do jogador\n"
                  "  S / s ... animação anterior / próxima do oponente\n"
-                 "  ESPAÇO ... pausa      R ... reinicia as animações      ESC ... sai\n\n";
+                 "  1 ... Investida\n"
+                 "  2 ... Pulso de Energia\n"
+                 "  R ... reinicia a batalha\n"
+                 "  ESPAÇO ... pausa / retoma\n"  
+                 "  ESC ... sai\n\n";
 }
 
 // -----------------------------------------------------------------------------
@@ -190,8 +194,11 @@ void Application::onDisplay() {
     //    depois os translúcidos (fogo), para o blend não ser coberto por um opaco desenhado depois.
     player.drawOpaque();
     opponent.drawOpaque();
+    battle.draw();
     player.drawTranslucent();
     opponent.drawTranslucent();
+
+    hud.draw(player, opponent, battle, paused);
 
     glutSwapBuffers();
 }
@@ -212,9 +219,12 @@ void Application::onIdle() {
     if (input.isKeyDown('-')) camera.zoom(std::pow(1.0f / FATOR_ZOOM_POR_SEGUNDO, dt));
 
     // Animações
+    // Animações e batalha
     if (!paused) {
         player.update(dt);
         opponent.update(dt);
+
+        battle.update(dt);
     }
     glutPostRedisplay();
 }
@@ -242,12 +252,29 @@ void Application::onMotion(int x, int y) {
 // Minúscula = próximo, maiúscula (Shift) = anterior.
 void Application::onKeyboard(unsigned char key) {
     input.keyDown(key);
+    // Impede trocar modelos ou animacoes durante um ataque
+    if (battle.hasStarted()) {
+        switch (key) {
+            case 'n': case 'N':
+            case 'o': case 'O':
+            case 'a': case 'A':
+            case 's': case 'S':
+                return;
+        }
+    }
 
     switch (key) {
         case ' ': paused = !paused; break;
         case 'r': case 'R':
-            player.restartAnimation();
-            opponent.restartAnimation();
+
+            battle.reset();
+
+            placePokemon();
+
+            paused = false;
+
+            updateTitle();
+
             break;
 
         case 'n': cycleModel(0, +1); break;
@@ -259,6 +286,13 @@ void Application::onKeyboard(unsigned char key) {
         case 'A': player.selectAnimation(player.animationIndex() - 1); updateTitle(); break;
         case 's': opponent.selectAnimation(opponent.animationIndex() + 1); updateTitle(); break;
         case 'S': opponent.selectAnimation(opponent.animationIndex() - 1); updateTitle(); break;
+        case '1':
+            if (!paused) battle.chooseMove(0);
+            break;
+
+        case '2':
+            if (!paused) battle.chooseMove(1);
+            break;
 
         case 27:
             shutdown();
