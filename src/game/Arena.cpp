@@ -130,7 +130,7 @@ void Arena::drawLightGrid() const {
         const float extent = std::sqrt(floorRadius * floorRadius - offset * offset);
 
         // Faixa paralela ao eixo X.
-        glColor4f(0.65f, 0.15f, 1.0f, 0.28f);
+        glColor4f(0.65f, 0.15f, 1.0f, 0.2f);
         glVertex3f(-extent, gridLightBaseY, offset);
         glVertex3f( extent, gridLightBaseY, offset);
         glColor4f(0.65f, 0.15f, 1.0f, 0.0f);
@@ -138,7 +138,7 @@ void Arena::drawLightGrid() const {
         glVertex3f(-extent, gridLightTopY, offset);
 
         // Faixa paralela ao eixo Z.
-        glColor4f(0.65f, 0.15f, 1.0f, 0.28f);
+        glColor4f(0.65f, 0.15f, 1.0f, 0.2f);
         glVertex3f(offset, gridLightBaseY, -extent);
         glVertex3f(offset, gridLightBaseY,  extent);
         glColor4f(0.65f, 0.15f, 1.0f, 0.0f);
