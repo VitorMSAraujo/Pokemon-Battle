@@ -81,6 +81,7 @@ bool Application::init(int argc, char** argv, const AppOptions& options) {
     glutIgnoreKeyRepeat(1);   // teclas de ação disparam uma vez; o estado contínuo vem do Input
 
     initGL();
+		arena.init();
     lighting.init();
 
     // 3. Carregar os dois Pokémon (texturas só podem ser criadas depois da janela)
@@ -195,6 +196,7 @@ void Application::onDisplay() {
     player.drawOpaque();
     opponent.drawOpaque();
     battle.draw();
+		arena.drawLightGrid();
     player.drawTranslucent();
     opponent.drawTranslucent();
 

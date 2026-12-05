@@ -1,12 +1,12 @@
-/*
- * Arena.hpp - Cenário onde os Pokémon ficam.
- *
- * Por enquanto é só a grade no chão; aqui entram depois o piso texturizado,
- * os limites do cenário, etc.
- */
+/* Arena.hpp - Cenário da batalha Pokémon */
 #pragma once
 
 class Arena {
+private:
+	unsigned int textureId = 0;
+
 public:
+    void init();
     void draw() const;
+    void drawLightGrid() const;
 };
