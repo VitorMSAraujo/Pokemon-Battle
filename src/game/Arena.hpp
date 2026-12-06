@@ -4,6 +4,7 @@
 class Arena {
 private:
 	unsigned int textureId = 0;
+	unsigned int emblemTextureId = 0;
 
 public:
     void init();

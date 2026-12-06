@@ -61,6 +61,35 @@ void Arena::draw() const
 		glPopMatrix();
 		glMatrixMode(GL_MODELVIEW);
 
+		if (emblemTextureId != 0) {
+				glPushAttrib(GL_ENABLE_BIT | GL_TEXTURE_BIT |
+										 GL_POLYGON_BIT | GL_CURRENT_BIT);
+
+				glEnable(GL_TEXTURE_2D);
+				glBindTexture(GL_TEXTURE_2D, emblemTextureId);
+				glColor3f(1.0f, 1.0f, 1.0f);
+
+				// Dá prioridade ao emblema no teste de profundidade.
+				glEnable(GL_POLYGON_OFFSET_FILL);
+				glPolygonOffset(-1.0f, -1.0f);
+
+				glMatrixMode(GL_TEXTURE);
+				glPushMatrix();
+				glLoadIdentity();  // Uma cópia da imagem no disco inteiro.
+
+				glMatrixMode(GL_MODELVIEW);
+				glPushMatrix();
+				glRotatef(-90.0f, 1.0f, 0.0f, 0.0f);
+				gluDisk(disk.get(), 0.0, floorRadius / 3.0, floorSlices, 1);
+				glPopMatrix();
+
+				glMatrixMode(GL_TEXTURE);
+				glPopMatrix();
+				glMatrixMode(GL_MODELVIEW);
+
+				glPopAttrib();
+		}
+
 		// ------------ ARQUIBANCADA --------------
 		for (int row = 0; row < grandstandRows; ++row) 
 		{
@@ -175,5 +204,31 @@ void Arena::init()
                       GL_RGB, GL_UNSIGNED_BYTE, pixels);
 
 		stbi_image_free(pixels);
+		glBindTexture(GL_TEXTURE_2D, 0);
+
+		int emblemWidth = 0;
+		int emblemHeight = 0;
+		unsigned char* emblemPixels = stbi_load(
+				"assets/textures/emblema.png",
+				&emblemWidth, &emblemHeight, nullptr, STBI_rgb
+		);
+
+		if (!emblemPixels) {
+				std::cerr << "Erro ao carregar o emblema: " << stbi_failure_reason() << '\n';
+				return;
+		}
+
+		glGenTextures(1, &emblemTextureId);
+		glBindTexture(GL_TEXTURE_2D, emblemTextureId);
+
+		glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+		glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+		glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
+		glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+
+		gluBuild2DMipmaps(GL_TEXTURE_2D, GL_RGB, emblemWidth, emblemHeight,
+											GL_RGB, GL_UNSIGNED_BYTE, emblemPixels);
+
+		stbi_image_free(emblemPixels);
 		glBindTexture(GL_TEXTURE_2D, 0);
 }
