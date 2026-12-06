@@ -3,11 +3,14 @@
 
 class Arena {
 private:
-	unsigned int textureId = 0;
+	unsigned int floorTextureId = 0;
 	unsigned int emblemTextureId = 0;
+	unsigned int skyTextureId = 0;
 
 public:
     void init();
     void draw() const;
     void drawLightGrid() const;
+    void drawSky() const;
+    void drawTurnSpotlightBeam(float x, float y, float z) const;
 };

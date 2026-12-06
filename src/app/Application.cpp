@@ -188,9 +188,10 @@ void Application::onDisplay() {
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 
     camera.apply();     // 1. câmera
+		arena.drawSky();
     lighting.apply();   // 2. luzes (depois da câmera)
 	
-		// holofote no turno do pokemon
+		// // holofote no turno do pokemon
 		const bool choosingAttack =
 				!paused &&
 				battle.isPlayerTurn() &&
@@ -207,6 +208,9 @@ void Application::onDisplay() {
     player.drawOpaque();
     opponent.drawOpaque();
     battle.draw();
+		if (choosingAttack) {
+				arena.drawTurnSpotlightBeam(position.x, position.y, position.z);
+		}
 		arena.drawLightGrid();
     player.drawTranslucent();
     opponent.drawTranslucent();

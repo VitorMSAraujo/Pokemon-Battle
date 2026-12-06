@@ -24,6 +24,8 @@ constexpr float gridLightBaseY = 0.01f;
 constexpr float gridLightTopY = 0.85f;
 constexpr int gridLightLineCount = static_cast<int>(floorRadius / gridSpacing);
 
+constexpr float emblemRadius = floorRadius / 3.0;
+
 void Arena::draw() const 
 {
     static const std::unique_ptr<GLUquadric, decltype(&gluDeleteQuadric)> // Reutiliza o quadric entre quadros e o libera ao sair.
@@ -31,66 +33,75 @@ void Arena::draw() const
 
     if (!disk) return;
 
-    glPushAttrib(GL_ENABLE_BIT | GL_CURRENT_BIT);
-    glDisable(GL_LIGHTING);
-    glColor3f(0.26f, 0.32f, 0.38f);
+		// ------------ PISO --------------
+		glPushAttrib(GL_ENABLE_BIT | GL_CURRENT_BIT);
+		glDisable(GL_LIGHTING);
 
 		glEnable(GL_TEXTURE_2D);
-		glBindTexture(GL_TEXTURE_2D, textureId);
+		glBindTexture(GL_TEXTURE_2D, floorTextureId);
 		glTexEnvi(GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_MODULATE);
 		glColor3f(1.0f, 1.0f, 1.0f);
 
-		// ------------ PISO --------------
 		gluQuadricTexture(disk.get(), GL_TRUE);
+		gluQuadricNormals(disk.get(), GLU_SMOOTH);
 
 		glMatrixMode(GL_TEXTURE);
 		glPushMatrix();
 		glLoadIdentity();
+
 		const GLfloat repeats = static_cast<GLfloat>(2.0 * floorRadius / gridSpacing);
-		// O centro do disco tem UV (0.5, 0.5) e coincide com duas linhas da grade.
 		glTranslatef(-repeats * 0.5f, -repeats * 0.5f, 0.0f);
 		glScalef(repeats, repeats, 1.0f);
 
 		glMatrixMode(GL_MODELVIEW);
 		glPushMatrix();
 		glRotatef(-90.0f, 1.0f, 0.0f, 0.0f);
-		gluDisk(disk.get(), 0.0, floorRadius, floorSlices, 1);
+
+		glPushAttrib(GL_LIGHTING_BIT);
+		glEnable(GL_LIGHTING);
+		glShadeModel(GL_SMOOTH);
+		gluDisk(disk.get(), 0.0, floorRadius, 128, 48);
+		glPopAttrib();
+
 		glPopMatrix();
 
 		glMatrixMode(GL_TEXTURE);
 		glPopMatrix();
 		glMatrixMode(GL_MODELVIEW);
 
-		if (emblemTextureId != 0) {
-				glPushAttrib(GL_ENABLE_BIT | GL_TEXTURE_BIT |
-										 GL_POLYGON_BIT | GL_CURRENT_BIT);
+		// ------------ EMBLEMA --------------
+		glPushAttrib(GL_ENABLE_BIT | GL_TEXTURE_BIT | GL_POLYGON_BIT |
+								 GL_CURRENT_BIT | GL_LIGHTING_BIT);
 
-				glEnable(GL_TEXTURE_2D);
-				glBindTexture(GL_TEXTURE_2D, emblemTextureId);
-				glColor3f(1.0f, 1.0f, 1.0f);
+		glEnable(GL_LIGHTING);
+		glShadeModel(GL_SMOOTH);
+		glEnable(GL_TEXTURE_2D);
+		glBindTexture(GL_TEXTURE_2D, emblemTextureId);
+		glColor3f(1.0f, 1.0f, 1.0f);
 
-				// Dá prioridade ao emblema no teste de profundidade.
-				glEnable(GL_POLYGON_OFFSET_FILL);
-				glPolygonOffset(-1.0f, -1.0f);
 
-				glMatrixMode(GL_TEXTURE);
-				glPushMatrix();
-				glLoadIdentity();  // Uma cópia da imagem no disco inteiro.
+		// Evita a disputa de profundidade entre os dois discos.
+		glEnable(GL_POLYGON_OFFSET_FILL);
+		glPolygonOffset(-1.0f, -1.0f);
 
-				glMatrixMode(GL_MODELVIEW);
-				glPushMatrix();
-				glRotatef(-90.0f, 1.0f, 0.0f, 0.0f);
-				gluDisk(disk.get(), 0.0, floorRadius / 3.0, floorSlices, 1);
-				glPopMatrix();
+		glMatrixMode(GL_TEXTURE);
+		glPushMatrix();
+		glLoadIdentity(); // Uma cópia da imagem no emblema inteiro.
 
-				glMatrixMode(GL_TEXTURE);
-				glPopMatrix();
-				glMatrixMode(GL_MODELVIEW);
+		glMatrixMode(GL_MODELVIEW);
+		glPushMatrix();
+		glRotatef(-90.0f, 1.0f, 0.0f, 0.0f);
+		gluDisk(disk.get(), 0.0, emblemRadius, 128, 24);
+		glPopMatrix();
 
-				glPopAttrib();
-		}
+		glMatrixMode(GL_TEXTURE);
+		glPopMatrix();
+		glMatrixMode(GL_MODELVIEW);
+
+		glPopAttrib();
 
 		// ------------ ARQUIBANCADA --------------
+		glDisable(GL_TEXTURE_2D);
 		for (int row = 0; row < grandstandRows; ++row) 
 		{
 				const float innerRadius = grandStandRadius + row * grandstandRowDepth;
@@ -99,7 +110,7 @@ void Arena::draw() const
 				const float top = bottom + grandstandRowHeight;
 
 				// Superfície do assento, voltada para cima.
-				glColor3f(0.34f, 0.39f, 0.46f);
+				glColor3f(0.223529f, 0.137255f, 0.286275f);
 				glBegin(GL_QUAD_STRIP);
 				glNormal3f(0.0f, 1.0f, 0.0f);
 
@@ -115,7 +126,7 @@ void Arena::draw() const
 				glEnd();
 
 				// Frente do degrau, voltada para o centro da arena.
-				glColor3f(0.21f, 0.25f, 0.31f);
+				glColor3f(0.176471f, 0.094118f, 0.239216f);
 				glBegin(GL_QUAD_STRIP);
 
 				for (int segment = 0; segment <= grandstandSegments; ++segment) 
@@ -129,12 +140,42 @@ void Arena::draw() const
 						glVertex3f(innerRadius * x, bottom, innerRadius * z);
 				}
 				glEnd();
-		}
+
+				// Parede externa da arquibancada.
+				const float wallOuterRadius = grandStandRadius + grandstandRows * grandstandRowDepth;
+				const float wallHeight = grandstandRows * grandstandRowHeight;
+
+				glBegin(GL_QUAD_STRIP);
+
+				for (int segment = 0; segment <= grandstandSegments; ++segment) {
+						const float angle = fullCircle * (segment % grandstandSegments) / grandstandSegments;
+						const float x = std::cos(angle);
+						const float z = std::sin(angle);
+
+						glNormal3f(x, 0.0f, z);
+						glVertex3f(wallOuterRadius * x, 0.0f, wallOuterRadius * z);
+						glVertex3f(wallOuterRadius * x, wallHeight, wallOuterRadius * z);
+				}
+				glEnd();
+
+				// Base da arena.
+				glPushAttrib(GL_ENABLE_BIT | GL_CURRENT_BIT);
+
+				glPushMatrix();
+				glRotatef(90.0f, 1.0f, 0.0f, 0.0f);
+				gluDisk(disk.get(), 0.0, outerRadius, grandstandSegments, 1);
+				glPopMatrix();
+
+				glPopAttrib();
+
+				glEnd();
+			}
+
     glPopAttrib();
 }
 
-void Arena::drawLightGrid() const {
-
+void Arena::drawLightGrid() const 
+{
     glPushAttrib(GL_ENABLE_BIT | GL_COLOR_BUFFER_BIT |
                  GL_DEPTH_BUFFER_BIT | GL_CURRENT_BIT | GL_LIGHTING_BIT);
 
@@ -179,33 +220,113 @@ void Arena::drawLightGrid() const {
     glPopAttrib();
 }
 
+void Arena::drawSky() const {
+    if (skyTextureId == 0) return;
+
+    static const std::unique_ptr<GLUquadric, decltype(&gluDeleteQuadric)>
+        sphere(gluNewQuadric(), &gluDeleteQuadric);
+
+    if (!sphere) return;
+
+    gluQuadricOrientation(sphere.get(), GLU_INSIDE);
+    gluQuadricTexture(sphere.get(), GL_TRUE);
+
+    glPushAttrib(GL_ENABLE_BIT | GL_DEPTH_BUFFER_BIT |
+                 GL_TEXTURE_BIT | GL_CURRENT_BIT);
+
+    glDisable(GL_LIGHTING);
+    glDisable(GL_BLEND);
+    glDisable(GL_DEPTH_TEST);
+    glDepthMask(GL_FALSE);
+
+    glEnable(GL_TEXTURE_2D);
+    glBindTexture(GL_TEXTURE_2D, skyTextureId);
+    glTexEnvi(GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_REPLACE);
+
+    glMatrixMode(GL_TEXTURE);
+    glPushMatrix();
+    glLoadIdentity();
+
+    glMatrixMode(GL_MODELVIEW);
+    glPushMatrix();
+    glRotatef(-90.0f, 1.0f, 0.0f, 0.0f); // Alinha o eixo da esfera com +Y.
+    gluSphere(sphere.get(), 50.0, 64, 32);
+    glPopMatrix();
+
+    glMatrixMode(GL_TEXTURE);
+    glPopMatrix();
+    glMatrixMode(GL_MODELVIEW);
+
+    glPopAttrib();
+}
+
+void Arena::drawTurnSpotlightBeam(float x, float y, float z) const {
+    constexpr int segments = 48;
+    constexpr float sourceHeight = 5.0f; // Mesma altura de GL_LIGHT2.
+    constexpr float cutoff = 18.0f;      // Mesmo GL_SPOT_CUTOFF.
+    constexpr float radians = 3.14159265f / 180.0f;
+
+    const float topY = sourceHeight;
+    const float baseY = y + 0.02f;
+    const float radius = (topY - baseY) * std::tan(cutoff * radians);
+
+    glPushAttrib(GL_ENABLE_BIT | GL_COLOR_BUFFER_BIT |
+                 GL_DEPTH_BUFFER_BIT | GL_CURRENT_BIT | GL_LIGHTING_BIT);
+
+    glDisable(GL_LIGHTING);
+    glDisable(GL_TEXTURE_2D);
+    glDisable(GL_CULL_FACE);
+    glShadeModel(GL_SMOOTH);
+
+    glEnable(GL_BLEND);
+    glBlendFunc(GL_SRC_ALPHA, GL_ONE);
+    glEnable(GL_DEPTH_TEST);
+    glDepthMask(GL_FALSE);
+
+    glBegin(GL_TRIANGLE_FAN);
+    glColor4f(1.0f, 1.0f, 1.0f, 0.12f);
+		glVertex3f(0.0f, topY, 0.0f);
+
+    glColor4f(1.0f, 1.0f, 1.0f, 0.02f);
+    for (int i = 0; i <= segments; ++i) {
+        const float angle = 2.0f * 3.14159265f * i / segments;
+        glVertex3f(x + radius * std::cos(angle), baseY,
+                   z + radius * std::sin(angle));
+    }
+    glEnd();
+
+    glPopAttrib();
+}
+
 void Arena::init() 
 {
+		// ------------- FLOOR TEXTURE -------------
 		const char* path = "assets/textures/piso.png";
-		int width = 0;
-		int height = 0;
+		int floorWidth = 0;
+		int floorHeight = 0;
 
-		unsigned char* pixels = stbi_load(path, &width, &height, nullptr, STBI_rgb);
-		if (!pixels) {
+		unsigned char* floorPixels = stbi_load(path, &floorWidth, &floorHeight, nullptr, STBI_rgb);
+		if (!floorPixels) {
 				std::cerr << "Erro ao carregar " << path << ": "
 									<< stbi_failure_reason() << '\n';
 				return;
 		}
 
-    glGenTextures(1, &textureId);
-    glBindTexture(GL_TEXTURE_2D, textureId);
+    glGenTextures(1, &floorTextureId);
+    glBindTexture(GL_TEXTURE_2D, floorTextureId);
 
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
 
-    gluBuild2DMipmaps(GL_TEXTURE_2D, GL_RGB, width, height,
-                      GL_RGB, GL_UNSIGNED_BYTE, pixels);
+    gluBuild2DMipmaps(GL_TEXTURE_2D, GL_RGB, floorWidth, floorHeight,
+                      GL_RGB, GL_UNSIGNED_BYTE, floorPixels);
 
-		stbi_image_free(pixels);
+		stbi_image_free(floorPixels);
 		glBindTexture(GL_TEXTURE_2D, 0);
 
+		// ------------- EMBLEM TEXTURE -------------
 		int emblemWidth = 0;
 		int emblemHeight = 0;
 		unsigned char* emblemPixels = stbi_load(
@@ -230,5 +351,32 @@ void Arena::init()
 											GL_RGB, GL_UNSIGNED_BYTE, emblemPixels);
 
 		stbi_image_free(emblemPixels);
+		glBindTexture(GL_TEXTURE_2D, 0);
+
+		// ------------- SKY TEXTURE -------------
+		int skyWidth = 0;
+		int skyHeight = 0;
+		unsigned char* skyPixels = stbi_load(
+				"assets/textures/ceu.png",
+				&skyWidth, &skyHeight, nullptr, STBI_rgb
+		);
+
+		if (!skyPixels) {
+				std::cerr << "Erro ao carregar o emblema: " << stbi_failure_reason() << '\n';
+				return;
+		}
+
+		glGenTextures(1, &skyTextureId);
+		glBindTexture(GL_TEXTURE_2D, skyTextureId);
+
+		glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
+		glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+		glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
+		glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+
+		gluBuild2DMipmaps(GL_TEXTURE_2D, GL_RGB, skyWidth, skyHeight,
+											GL_RGB, GL_UNSIGNED_BYTE, skyPixels);
+
+		stbi_image_free(skyPixels);
 		glBindTexture(GL_TEXTURE_2D, 0);
 }
