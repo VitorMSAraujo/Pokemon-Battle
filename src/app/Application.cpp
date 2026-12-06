@@ -189,6 +189,17 @@ void Application::onDisplay() {
 
     camera.apply();     // 1. câmera
     lighting.apply();   // 2. luzes (depois da câmera)
+	
+		// holofote no turno do pokemon
+		const bool choosingAttack =
+				!paused &&
+				battle.isPlayerTurn() &&
+				battle.getState() == BattleState::ChoosingMove;
+
+		const auto& position = player.transform.position;
+		lighting.applyTurnSpotlight(position.x, position.y, position.z,
+																choosingAttack);
+
     arena.draw();       // 3. cenário
 
     // 4. Pokémon em dois passes (prática 03): primeiro TODOS os opacos,

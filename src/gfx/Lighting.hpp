@@ -13,4 +13,5 @@ class Lighting {
 public:
     void init();
     void apply() const;
+		void applyTurnSpotlight(float x, float y, float z, bool enabled) const;
 };

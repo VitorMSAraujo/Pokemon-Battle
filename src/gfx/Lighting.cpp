@@ -18,6 +18,15 @@ void Lighting::init() {
     glMaterialfv(GL_FRONT_AND_BACK, GL_SPECULAR, specular);
     glMaterialf(GL_FRONT_AND_BACK, GL_SHININESS, 20.0f);
 
+		GLfloat spotlightColor[] = {0.75f, 0.72f, 0.62f, 1.0f};
+		GLfloat spotlightAmbient[] = {0.0f, 0.0f, 0.0f, 1.0f};
+
+		glDisable(GL_LIGHT2);
+		glLightfv(GL_LIGHT2, GL_DIFFUSE, spotlightColor);
+		glLightfv(GL_LIGHT2, GL_AMBIENT, spotlightAmbient);
+		glLightf(GL_LIGHT2, GL_SPOT_CUTOFF, 22.0f);
+		glLightf(GL_LIGHT2, GL_SPOT_EXPONENT, 4.0f);
+
 		const GLfloat purple[] = {0.5f, 0.11f, 0.8f, 1.0f};
 		const GLfloat noAmbient[] = {0.0f, 0.0f, 0.0f, 1.0f};
 
@@ -37,16 +46,14 @@ void Lighting::init() {
 void Lighting::apply() const {
     // Luz 0: direcional (w = 0), branca quente, é a luz principal
     GLfloat light0Pos[] = {0.6f, 1.0f, 0.8f, 0.0f};
-const GLfloat light0Diff[] = {0.32f, 0.30f, 0.28f, 1.0f};
-const GLfloat light0Amb[]  = {0.1f, 0.1f, 0.1f, 1.0f};
-
+		GLfloat light0Diff[] = {0.32f, 0.30f, 0.28f, 1.0f};
+		GLfloat light0Amb[]  = {0.2f, 0.2f, 0.2f, 1.0f};
     // GLfloat light0Diff[] = {1.0f, 0.96f, 0.90f, 1.0f};
     // GLfloat light0Amb[]  = {0.30f, 0.30f, 0.36f, 1.0f};
 
     // Luz 1: direcional azulada, de contraluz
     GLfloat light1Pos[] = {-0.8f, 0.3f, -0.6f, 0.0f};
-const GLfloat light1Diff[] = {0.08f, 0.12f, 0.20f, 1.0f};
-
+		GLfloat light1Diff[] = {0.08f, 0.12f, 0.20f, 1.0f};
     // GLfloat light1Diff[] = {0.25f, 0.38f, 0.65f, 1.0f};
 	
     glLightfv(GL_LIGHT0, GL_POSITION, light0Pos);
@@ -70,4 +77,19 @@ const GLfloat light1Diff[] = {0.08f, 0.12f, 0.20f, 1.0f};
 				glLightfv(light, GL_POSITION, positions[i]);
 				glLightfv(light, GL_SPOT_DIRECTION, up);
 		}
+}
+
+void Lighting::applyTurnSpotlight(float x, float y, float z, bool enabled) const 
+{
+    if (!enabled) {
+        glDisable(GL_LIGHT2);
+        return;
+    }
+
+    const GLfloat position[] = {x, y + 5.0f, z, 1.0f};
+    const GLfloat direction[] = {0.0f, -1.0f, 0.0f};
+
+    glLightfv(GL_LIGHT2, GL_POSITION, position);
+    glLightfv(GL_LIGHT2, GL_SPOT_DIRECTION, direction);
+    glEnable(GL_LIGHT2);
 }
