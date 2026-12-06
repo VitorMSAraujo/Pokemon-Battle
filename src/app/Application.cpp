@@ -150,6 +150,7 @@ void Application::updateTitle() {
 
 // Libera os recursos da GPU com o contexto ainda válido, antes de sair.
 void Application::shutdown() {
+    resultScreen.reset();
     player.unload();
     opponent.unload();
 }
@@ -185,6 +186,15 @@ void Application::specialUpCb(int key, int, int) { instance().input.specialUp(ke
 // Tratamento dos eventos
 // -----------------------------------------------------------------------------
 void Application::onDisplay() {
+    // Tela de vitoria ou derrota
+    if (battle.getState() == BattleState::Finished) {
+
+        resultScreen.draw(lighting);
+
+        glutSwapBuffers();
+
+        return;
+    }
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 
     camera.apply();     // 1. câmera
@@ -237,11 +247,26 @@ void Application::onIdle() {
 
     // Animações
     // Animações e batalha
-    if (!paused) {
+    // Atualiza a batalha enquanto estiver acontecendo
+    if (!paused &&
+        battle.getState() != BattleState::Finished) {
+
         player.update(dt);
         opponent.update(dt);
 
         battle.update(dt);
+    }
+
+    // Atualiza a tela final
+    if (battle.getState() == BattleState::Finished) {
+
+        bool playerWon = opponent.hp <= 0;
+
+        resultScreen.show(playerWon);
+
+        if (!paused) {
+            resultScreen.update(dt);
+        }
     }
     glutPostRedisplay();
 }
@@ -283,6 +308,8 @@ void Application::onKeyboard(unsigned char key) {
     switch (key) {
         case ' ': paused = !paused; break;
         case 'r': case 'R':
+
+            resultScreen.reset();
 
             battle.reset();
 

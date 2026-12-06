@@ -26,6 +26,7 @@
 #include "gfx/Lighting.hpp"
 #include "game/Battle.hpp"
 #include "gfx/Hud.hpp"
+#include "gfx/ResultScreen.hpp"
 
 struct AppOptions {
     // Caminhos dos .glb do jogador e do oponente ("" = usa o primeiro de cada time)
@@ -84,6 +85,7 @@ private:
     Input input;
 
     Hud hud;
+    ResultScreen resultScreen;
 
     std::vector<std::string> roster[2];   // .glb disponíveis para cada lado
     int rosterIdx[2]{0, 0};
