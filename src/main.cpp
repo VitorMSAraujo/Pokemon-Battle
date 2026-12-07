@@ -3,8 +3,8 @@
  *
  * Compilar:  make
  * Executar (a partir da pasta raiz do projeto):
- *   ./pokemon_2                       primeiro Pokémon de cada time (veja game/Species.cpp)
- *   ./pokemon_2 gengar lucario        escolhe o Pokémon do jogador e o do oponente
+ *   ./pokemon_2                       times 1 e 2 de game/Species.cpp, na ordem da tabela
+ *   ./pokemon_2 gengar lucario        escolhe quem abre a batalha em cada lado
  *   ./pokemon_2 a.glb b.glb           também aceita o caminho de um .glb
  */
 
@@ -15,7 +15,7 @@
 int main(int argc, char** argv) {
     AppOptions options;
 
-    // Os dois primeiros argumentos são o Pokémon do jogador e o do oponente
+    // Os dois primeiros argumentos são o Pokémon que abre a batalha de cada lado
     int n = 0;
     for (int i = 1; i < argc && n < 2; ++i) {
         std::string arg = argv[i];

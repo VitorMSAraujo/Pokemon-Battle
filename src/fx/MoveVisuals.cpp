@@ -319,4 +319,9 @@ void drawTranslucent(const MoveFxContext& ctx) {
     }
 }
 
+void drawSwitchFlash(const Vec3& center, float progress, const Rgb& color) {
+    GlScope scope(true);
+    burst(center, clamp01(progress), color, 0.9f);
+}
+
 }  // namespace MoveVisuals

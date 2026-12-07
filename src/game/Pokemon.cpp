@@ -155,6 +155,19 @@ bool Pokemon::playAnimation(const std::string& animation, bool loop) {
     return true;
 }
 
+void Pokemon::playIdle() {
+    if (!playAnimation("Battle Idle")) {
+        playAnimation("Idle");
+    }
+}
+
+void Pokemon::resetBattleState() {
+    hp = hpMax;
+    state = PokemonState::Idle;
+    transform.scale = {1.0f, 1.0f, 1.0f};
+    playIdle();
+}
+
 void Pokemon::drawOpaque() const {
     if (!model || state == PokemonState::Fainted) return;
     glPushMatrix();

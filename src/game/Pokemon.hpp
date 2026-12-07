@@ -41,6 +41,8 @@ public:
     int animationIndex() const;
     const char* animationName() const;
     bool playAnimation(const std::string& animation, bool loop = true);
+    void playIdle();   // animacao de repouso ("Battle Idle" ou "Idle")
+    void resetBattleState();   // vida cheia, em pe e na escala normal (nova batalha)
     bool isPlayingOnce() const {
         return !animationLoop;
     }

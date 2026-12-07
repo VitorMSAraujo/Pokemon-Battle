@@ -865,6 +865,10 @@ void Hud::draw(
         badgeText  = "PAUSADO";
         badgeColor = COL_TEXT_MUTED;
         message    = "Jogo pausado. Pressione ESPAÇO para continuar.";
+    } else if (battle.getState() == BattleState::Switching) {
+        badgeText  = "TROCA";
+        badgeColor = COL_SWITCH_EDGE;
+        message    = "Trocando de Pokémon...";
     } else if (battle.isBusy()) {
         badgeText  = battle.isPlayerTurn() ? "SEU ATAQUE" : "TURNO DO OPONENTE";
         badgeColor = battle.isPlayerTurn() ? COL_PLAYER_ACC : COL_OPPONENT_ACC;

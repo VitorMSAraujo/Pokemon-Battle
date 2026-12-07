@@ -31,4 +31,7 @@ namespace MoveVisuals {
 void drawOpaque(const MoveFxContext& ctx);
 void drawTranslucent(const MoveFxContext& ctx);
 
+// Clarão da troca de Pokémon (saída e entrada). progress vai de 0 a 1.
+void drawSwitchFlash(const Vec3& center, float progress, const Rgb& color);
+
 }  // namespace MoveVisuals

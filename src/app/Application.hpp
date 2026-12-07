@@ -3,11 +3,15 @@
  *
  * O GLUT é quem controla o loop principal (glutMainLoop) e chama funções
  * globais/estáticas. A Application registra esses callbacks e repassa cada
- * evento para os módulos: Camera, Lighting, Arena, Pokemon, Battle, Hud e Input.
+ * evento para os módulos: Camera, Lighting, Arena, Team, Battle, Hud e Input.
  * Também calcula o deltaTime (tempo do último quadro, em segundos).
  *
+ * Batalha: 6 Pokémon de cada lado, até um dos times ficar sem nenhum de pé.
+ *
  * Teclas do jogo:
- *   1 a 4 ... golpes do Pokémon do jogador (na ordem da HUD)
+ *   1 a 4 ... golpes do Pokémon em campo (na ordem da HUD)
+ *   T ....... abre/fecha o menu de troca de Pokémon (gasta o turno)
+ *   1 a 6 ... no menu de troca (ou quando o seu Pokémon desmaia): escolhe quem entra
  *   R ....... reinicia a batalha
  *   ESPAÇO .. pausa / retoma
  *   ESC ..... sai
@@ -20,15 +24,15 @@
 #include "app/Input.hpp"
 #include "game/Arena.hpp"
 #include "game/Battle.hpp"
-#include "game/Pokemon.hpp"
+#include "game/Team.hpp"
 #include "gfx/Camera.hpp"
 #include "gfx/Hud.hpp"
 #include "gfx/Lighting.hpp"
 #include "gfx/ResultScreen.hpp"
 
 struct AppOptions {
-    // Pokémon do jogador e do oponente: nome do Pokémon (ex.: "gengar") ou caminho
-    // de um .glb. Vazio = o primeiro Pokémon de cada time em Species.cpp.
+    // Pokémon que abre a batalha em cada lado: nome (ex.: "gengar") ou caminho de um .glb.
+    // Vazio = o primeiro de cada time em Species.cpp. Os outros 5 completam o time.
     std::string choice[2];
 };
 
@@ -36,7 +40,7 @@ class Application {
 public:
     static Application& instance();
 
-    // Cria a janela, carrega os dois Pokémon e registra os callbacks.
+    // Cria a janela, carrega os dois times e registra os callbacks.
     bool init(int argc, char** argv, const AppOptions& options);
 
     // Entra no loop do GLUT (não retorna).
@@ -68,10 +72,11 @@ private:
     void updateTitle();
     void shutdown();
     void printHelp() const;
+    HudState makeHudState() const;
 
-    Pokemon player;     // lado esquerdo
-    Pokemon opponent;   // lado direito
-    Battle battle{player, opponent};
+    Team playerTeam;     // lado esquerdo
+    Team opponentTeam;   // lado direito
+    Battle battle{playerTeam, opponentTeam};
     Camera camera;
     Lighting lighting;
     Arena arena;
@@ -83,4 +88,5 @@ private:
     bool paused{false};
     int lastMs{0};
     float dt{0.0f};
+    std::string lastTitle;
 };

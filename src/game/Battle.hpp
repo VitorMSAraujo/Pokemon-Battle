@@ -1,32 +1,42 @@
 #pragma once
 
+#include <string>
+
 #include "fx/MoveVisuals.hpp"
 #include "game/MoveData.hpp"
 #include "game/Pokemon.hpp"
+#include "game/Team.hpp"
 
 // Estados da batalha
 enum class BattleState {
-    ChoosingMove,
-    ExecutingAttack,
-    Fainting,
-    Finished
+    ChoosingMove,      // o jogador escolhe um golpe (ou abre o menu de troca)
+    ExecutingAttack,   // um golpe esta em andamento
+    Fainting,          // animacao de desmaio
+    Switching,         // um Pokemon sai de campo e outro entra
+    ForcedSwitch,      // o Pokemon do jogador desmaiou: ele precisa escolher o proximo
+    Finished           // um dos times ficou sem Pokemon
 };
 
 class Battle {
 public:
-    Battle(Pokemon& player, Pokemon& opponent);
+    Battle(Team& playerTeam, Team& opponentTeam);
 
     void update(float dt);
-    void chooseMove(int index);
 
-    // Efeito visual do golpe em andamento, em dois passes (prática 03):
-    // opacos junto com os Pokémon, translúcidos depois deles.
+    // --- Acoes do jogador ---
+    void chooseMove(int index);          // golpe 0..3 do Pokemon em campo
+    bool requestSwitch(int slot);        // troca para o slot 0..5 do time (true se comecou)
+    void toggleSwitchMenu();             // abre/fecha o menu de troca (tecla T)
+
+    // Efeito visual do golpe/troca em andamento, em dois passes (pratica 03):
+    // opacos junto com os Pokemon, translucidos depois deles.
     void drawOpaque() const;
     void drawTranslucent() const;
 
     bool isBusy() const {
         return state == BattleState::ExecutingAttack ||
-            state == BattleState::Fainting;
+            state == BattleState::Fainting ||
+            state == BattleState::Switching;
     }
 
     bool hasStarted() const {
@@ -40,16 +50,26 @@ public:
     bool isPlayerTurn() const {
         return playerTurn;
     }
+
+    bool isSwitchMenuOpen() const { return switchMenu; }
+    bool needsForcedSwitch() const { return state == BattleState::ForcedSwitch; }
+    bool didPlayerWin() const { return !opponentTeam.hasAlive(); }
+
+    // Texto do que esta acontecendo ("Charizard usou Lanca-chamas!"); vazio se nao ha nada a dizer.
+    const std::string& statusMessage() const { return message; }
+
     void reset();
 
 private:
-    Pokemon& player;
-    Pokemon& opponent;
+    enum class SwitchReason { Voluntary, AfterFaint };
+
+    Team& playerTeam;
+    Team& opponentTeam;
 
     BattleState state{BattleState::ChoosingMove};
 
     int selectedMove{-1};
-    const MoveDef* currentMove{nullptr};   // definição do golpe em andamento (MoveData.cpp)
+    const MoveDef* currentMove{nullptr};   // definicao do golpe em andamento (MoveData.cpp)
 
     // Controle temporal do ataque
     float attackTime{0.0f};
@@ -75,7 +95,17 @@ private:
     bool playerTurn{true};
     bool started{false};
 
-    // Identifica o atacante e o alvo
+    // Troca de Pokemon
+    bool switchMenu{false};
+    bool switchIsPlayer{true};
+    SwitchReason switchReason{SwitchReason::Voluntary};
+    int switchTarget{-1};
+    float switchTime{0.0f};
+    bool switchSwapped{false};
+
+    std::string message;
+
+    // Identifica o atacante e o alvo (Pokemon em campo de cada lado)
     Pokemon& attacker();
     Pokemon& target();
 
@@ -87,4 +117,9 @@ private:
     void applyImpact();
     void enemyAttack();
     void updateFainting();
+
+    // Controle das trocas
+    void beginSwitch(bool isPlayer, int slot, SwitchReason reason);
+    void updateSwitching(float dt);
+    void finishSwitch();
 };

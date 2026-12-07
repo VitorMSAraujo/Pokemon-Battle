@@ -1,31 +1,83 @@
 #include "game/Battle.hpp"
 
-#include <iostream>
 #include <algorithm>
+#include <iostream>
 #include <random>
 
-Battle::Battle(Pokemon& player, Pokemon& opponent)
-    : player(player), opponent(opponent) {
+namespace {
+
+// Duracao (em segundos) de cada fase da troca
+constexpr float SWITCH_OUT_TIME = 0.40f;   // o Pokemon encolhe e some
+constexpr float SWITCH_IN_TIME = 0.55f;    // o novo Pokemon cresce
+constexpr float MIN_SCALE = 0.02f;         // escala zero deixaria a matriz singular
+
+float smooth(float x) {
+    x = std::clamp(x, 0.0f, 1.0f);
+    return x * x * (3.0f - 2.0f * x);
 }
 
+}  // namespace
+
+Battle::Battle(Team& playerTeam, Team& opponentTeam)
+    : playerTeam(playerTeam), opponentTeam(opponentTeam) {
+}
+
+// -----------------------------------------------------------------------------
+// Acoes do jogador
+// -----------------------------------------------------------------------------
 void Battle::chooseMove(int index) {
 
-    if (state != BattleState::ChoosingMove || !playerTurn) {
+    if (state != BattleState::ChoosingMove || !playerTurn || switchMenu) {
         return;
     }
 
     if (index < 0 ||
-        index >= static_cast<int>(player.moves.size())) {
+        index >= static_cast<int>(playerTeam.active().moves.size())) {
         return;
     }
 
     startAttack(index);
 }
 
+bool Battle::requestSwitch(int slot) {
+
+    const bool forced = (state == BattleState::ForcedSwitch);
+    const bool voluntary = (state == BattleState::ChoosingMove && playerTurn);
+
+    if (!forced && !voluntary) return false;
+
+    // Slot inexistente, desmaiado ou que ja esta em campo
+    if (!playerTeam.canSwitchTo(slot)) return false;
+
+    beginSwitch(true, slot,
+                forced ? SwitchReason::AfterFaint : SwitchReason::Voluntary);
+    return true;
+}
+
+void Battle::toggleSwitchMenu() {
+
+    if (state != BattleState::ChoosingMove || !playerTurn) return;
+
+    if (switchMenu) {
+        switchMenu = false;
+    } else if (playerTeam.hasBench()) {
+        switchMenu = true;
+    }
+}
+
+// -----------------------------------------------------------------------------
+// Atualizacao
+// -----------------------------------------------------------------------------
 void Battle::update(float dt) {
     // Atualiza a animacao de desmaio
     if (state == BattleState::Fainting) {
         updateFainting();
+        return;
+    }
+
+    // Atualiza a troca de Pokemon
+    if (state == BattleState::Switching) {
+        updateSwitching(dt);
         return;
     }
 
@@ -66,19 +118,20 @@ void Battle::update(float dt) {
 
         selectedMove = -1;
         currentMove = nullptr;
+        message.clear();
 
         // Verifica se o alvo perdeu toda a vida
         if (def.hp <= 0) {
 
-        state = BattleState::Fainting;
+            state = BattleState::Fainting;
 
-        def.playAnimation("Down", false);
+            def.playAnimation("Down", false);
 
-        std::cout << def.name
-                << " desmaiou!\n";
+            std::cout << def.name
+                      << " desmaiou!\n";
 
-        return;
-    }
+            return;
+        }
 
         def.state = PokemonState::Idle;
 
@@ -101,6 +154,7 @@ void Battle::update(float dt) {
         }
     }
 }
+
 void Battle::updateTackle(float t) {
 
     Pokemon& atk = attacker();
@@ -148,9 +202,12 @@ void Battle::updateTackle(float t) {
     }
 }
 
+// -----------------------------------------------------------------------------
+// Desenho dos efeitos
+// -----------------------------------------------------------------------------
 MoveFxContext Battle::makeFxContext() const {
 
-    const Pokemon& def = playerTurn ? opponent : player;
+    const Pokemon& def = playerTurn ? opponentTeam.active() : playerTeam.active();
 
     MoveFxContext ctx;
     ctx.def = currentMove;
@@ -176,19 +233,40 @@ void Battle::drawOpaque() const {
 
 void Battle::drawTranslucent() const {
 
-    if (state != BattleState::ExecutingAttack || !currentMove) return;
+    if (state == BattleState::ExecutingAttack && currentMove) {
+        MoveVisuals::drawTranslucent(makeFxContext());
+        return;
+    }
 
-    MoveVisuals::drawTranslucent(makeFxContext());
+    // Clarao da troca: encolhe ao sair (vermelho) e expande ao entrar (azul)
+    if (state == BattleState::Switching) {
+
+        const Team& team = switchIsPlayer ? playerTeam : opponentTeam;
+
+        Vec3 center = team.active().transform.position;
+        center.y += 1.0f;
+
+        if (!switchSwapped) {
+            float p = switchTime / SWITCH_OUT_TIME;
+            MoveVisuals::drawSwitchFlash(center, 1.0f - p, {1.0f, 0.35f, 0.30f});
+        } else {
+            float p = (switchTime - SWITCH_OUT_TIME) / SWITCH_IN_TIME;
+            MoveVisuals::drawSwitchFlash(center, p, {0.40f, 0.70f, 1.00f});
+        }
+    }
 }
 
 Pokemon& Battle::attacker() {
-    return playerTurn ? player : opponent;
+    return playerTurn ? playerTeam.active() : opponentTeam.active();
 }
 
 Pokemon& Battle::target() {
-    return playerTurn ? opponent : player;
+    return playerTurn ? opponentTeam.active() : playerTeam.active();
 }
 
+// -----------------------------------------------------------------------------
+// Ataques
+// -----------------------------------------------------------------------------
 void Battle::startAttack(int index) {
 
     Pokemon& atk = attacker();
@@ -196,6 +274,7 @@ void Battle::startAttack(int index) {
 
     selectedMove = index;
     started = true;
+    switchMenu = false;
 
     // Definicao do golpe (animacao, tempos e aparencia vem de MoveData.cpp)
     currentMove = atk.moves[index].def;
@@ -249,6 +328,8 @@ void Battle::startAttack(int index) {
     state = BattleState::ExecutingAttack;
     atk.state = PokemonState::Attacking;
 
+    message = atk.name + " usou " + atk.moves[index].name + "!";
+
     std::cout << "\n" << atk.name << " usou "
               << atk.moves[index].name << "!\n";
 }
@@ -281,6 +362,8 @@ void Battle::applyImpact() {
 
 void Battle::enemyAttack() {
 
+    Pokemon& opponent = opponentTeam.active();
+
     if (opponent.moves.empty()) {
         playerTurn = true;
         state = BattleState::ChoosingMove;
@@ -304,6 +387,9 @@ void Battle::enemyAttack() {
     startAttack(index);
 }
 
+// -----------------------------------------------------------------------------
+// Desmaio
+// -----------------------------------------------------------------------------
 void Battle::updateFainting() {
 
     Pokemon& def = target();
@@ -315,35 +401,141 @@ void Battle::updateFainting() {
 
     def.state = PokemonState::Fainted;
 
-    state = BattleState::Finished;
+    const bool defenderIsPlayer = !playerTurn;
+    Team& defTeam = defenderIsPlayer ? playerTeam : opponentTeam;
 
-    if (playerTurn) {
-        std::cout << "\nVITORIA!\n";
+    // Acabaram os Pokemon de um lado: fim da batalha
+    if (!defTeam.hasAlive()) {
+
+        state = BattleState::Finished;
+
+        if (playerTurn) {
+            std::cout << "\nVITORIA!\n";
+        }
+        else {
+            std::cout << "\nDERROTA!\n";
+        }
+
+        std::cout << "Pressione R para reiniciar.\n";
+        return;
+    }
+
+    if (defenderIsPlayer) {
+
+        // O jogador escolhe quem entra no lugar (teclas 1 a 6)
+        state = BattleState::ForcedSwitch;
+        playerTurn = true;
+        message.clear();
+
+        std::cout << "\nEscolha o proximo Pokemon (teclas 1 a 6).\n";
     }
     else {
-        std::cout << "\nDERROTA!\n";
+
+        // O oponente envia o proximo Pokemon vivo da lista
+        beginSwitch(false, opponentTeam.nextAlive(), SwitchReason::AfterFaint);
+    }
+}
+
+// -----------------------------------------------------------------------------
+// Troca de Pokemon
+// -----------------------------------------------------------------------------
+void Battle::beginSwitch(bool isPlayer, int slot, SwitchReason reason) {
+
+    Team& team = isPlayer ? playerTeam : opponentTeam;
+
+    state = BattleState::Switching;
+    started = true;
+    switchMenu = false;
+
+    switchIsPlayer = isPlayer;
+    switchTarget = slot;
+    switchReason = reason;
+    switchSwapped = false;
+
+    if (reason == SwitchReason::Voluntary) {
+        // O Pokemon em campo e chamado de volta antes de o novo entrar
+        switchTime = 0.0f;
+        message = team.active().name + ", volte!";
+        std::cout << "\n" << team.active().name << ", volte!\n";
+    }
+    else {
+        // O Pokemon anterior desmaiou: nao ha saida, o novo entra direto
+        switchTime = SWITCH_OUT_TIME;
+    }
+}
+
+void Battle::updateSwitching(float dt) {
+
+    Team& team = switchIsPlayer ? playerTeam : opponentTeam;
+
+    switchTime += dt;
+
+    // Fase 1: o Pokemon em campo encolhe e some
+    if (!switchSwapped) {
+
+        if (switchReason == SwitchReason::Voluntary) {
+            float k = smooth(switchTime / SWITCH_OUT_TIME);
+            float s = std::max(MIN_SCALE, 1.0f - k);
+            team.active().transform.scale = {s, s, s};
+        }
+
+        if (switchTime < SWITCH_OUT_TIME) return;
+
+        // Hora da troca: o antigo vai para a reserva (com escala normal) e o novo entra
+        team.active().transform.scale = {1.0f, 1.0f, 1.0f};
+        team.setActive(switchTarget);
+
+        Pokemon& incoming = team.active();
+        incoming.state = PokemonState::Idle;
+        incoming.playIdle();
+        incoming.transform.scale = {MIN_SCALE, MIN_SCALE, MIN_SCALE};
+
+        switchSwapped = true;
+
+        message = switchIsPlayer
+            ? "Vai, " + incoming.name + "!"
+            : "O oponente enviou " + incoming.name + "!";
+        std::cout << "\n" << message << "\n";
     }
 
-    std::cout << "Pressione R para reiniciar.\n";
+    // Fase 2: o novo Pokemon cresce ate o tamanho normal
+    Pokemon& incoming = team.active();
+    float k = smooth((switchTime - SWITCH_OUT_TIME) / SWITCH_IN_TIME);
+    float s = std::max(MIN_SCALE, k);
+    incoming.transform.scale = {s, s, s};
+
+    if (switchTime >= SWITCH_OUT_TIME + SWITCH_IN_TIME) {
+        incoming.transform.scale = {1.0f, 1.0f, 1.0f};
+        finishSwitch();
+    }
 }
+
+void Battle::finishSwitch() {
+
+    message.clear();
+
+    // Trocar por escolha gasta o turno: agora o oponente ataca o Pokemon que entrou
+    if (switchReason == SwitchReason::Voluntary && switchIsPlayer) {
+        enemyAttack();
+        return;
+    }
+
+    // Depois de um desmaio, o novo turno comeca com o jogador escolhendo
+    playerTurn = true;
+    state = BattleState::ChoosingMove;
+
+    std::cout << "\n--- Turno do jogador ---\n";
+    std::cout << "Escolha um golpe.\n";
+}
+
+// -----------------------------------------------------------------------------
+// Nova batalha
+// -----------------------------------------------------------------------------
 void Battle::reset() {
 
-    // Recupera a vida
-    player.hp = player.hpMax;
-    opponent.hp = opponent.hpMax;
-
-    // Recupera os estados dos Pokemon
-    player.state = PokemonState::Idle;
-    opponent.state = PokemonState::Idle;
-
-    // Retorna as animacoes de repouso
-    if (!player.playAnimation("Battle Idle")) {
-        player.playAnimation("Idle");
-    }
-
-    if (!opponent.playAnimation("Battle Idle")) {
-        opponent.playAnimation("Idle");
-    }
+    // Recupera a vida e os estados de todos os Pokemon dos dois times
+    playerTeam.resetAll();
+    opponentTeam.resetAll();
 
     // Reinicia as variaveis da batalha
     state = BattleState::ChoosingMove;
@@ -359,13 +551,19 @@ void Battle::reset() {
     impactTriggered = false;
     currentMove = nullptr;
 
+    switchMenu = false;
+    switchSwapped = false;
+    switchTarget = -1;
+    switchTime = 0.0f;
+    message.clear();
+
     std::cout << "\n--- Nova batalha ---\n";
 
-    std::cout << player.name << " HP: "
-              << player.hp << "/" << player.hpMax << "\n";
+    std::cout << playerTeam.active().name << " HP: "
+              << playerTeam.active().hp << "/" << playerTeam.active().hpMax << "\n";
 
-    std::cout << opponent.name << " HP: "
-              << opponent.hp << "/" << opponent.hpMax << "\n";
+    std::cout << opponentTeam.active().name << " HP: "
+              << opponentTeam.active().hp << "/" << opponentTeam.active().hpMax << "\n";
 
     std::cout << "Escolha um golpe.\n";
 }

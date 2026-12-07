@@ -11,7 +11,7 @@
 
 namespace {
 
-constexpr float DISTANCIA_AO_CENTRO = 2.5f;   // cada Pokémon fica a este valor (em x) do centro
+constexpr float DISTANCIA_AO_CENTRO = 2.5f;   // cada lado fica a este valor (em x) do centro
 constexpr float DT_MAXIMO = 0.1f;             // evita saltos se a janela travar
 
 std::string toLower(std::string s) {
@@ -23,35 +23,65 @@ bool endsWith(const std::string& s, const std::string& suffix) {
     return s.size() >= suffix.size() && s.compare(s.size() - suffix.size(), suffix.size(), suffix) == 0;
 }
 
-// Transforma a escolha do usuário em caminho de .glb.
-//   ""               -> primeiro Pokémon do time (Species.cpp)
-//   "gengar"         -> assets/models/team_2/gengar.glb
-//   "x/y/outro.glb"  -> o próprio caminho
-std::string resolverPokemon(const std::string& escolha, int time) {
-    if (escolha.empty()) {
-        auto lista = teamSpecies(time);
-        if (lista.empty()) {
-            std::cerr << "Nenhum Pokémon cadastrado para o time " << time << " (veja game/Species.cpp).\n";
-            return "";
+// Monta a lista de .glb de um time (até 6), com 'escolha' abrindo a batalha.
+//   escolha vazia -> ordem de Species.cpp
+//   "gengar"      -> assets/models/team_2/gengar.glb vai para a frente da lista
+//   "x/y/a.glb"   -> o próprio caminho vai para a frente da lista
+// Devolve lista vazia (e avisa) se a escolha não existir.
+std::vector<std::string> montarTime(const std::string& escolha, int time) {
+    std::vector<std::string> caminhos;
+    std::string chaveDaFrente;
+
+    if (!escolha.empty()) {
+        std::string minusculo = toLower(escolha);
+        if (endsWith(minusculo, ".glb")) {
+            caminhos.push_back(escolha);
+            chaveDaFrente = keyFromPath(escolha);
+        } else if (const Species* especie = findSpecies(minusculo)) {
+            caminhos.push_back(modelPath(*especie));
+            chaveDaFrente = especie->key;
+        } else {
+            std::cerr << "Pokémon desconhecido: " << escolha << "\nDisponíveis:";
+            for (const Species& s : allSpecies()) std::cerr << " " << s.key;
+            std::cerr << "\n";
+            return {};
         }
-        return modelPath(*lista.front());
     }
 
-    std::string minusculo = toLower(escolha);
-    if (endsWith(minusculo, ".glb")) return escolha;
+    // Completa com os outros Pokémon do time, na ordem da tabela
+    for (const Species* s : teamSpecies(time)) {
+        if (static_cast<int>(caminhos.size()) >= Team::SIZE) break;
+        if (chaveDaFrente == s->key) continue;
+        caminhos.push_back(modelPath(*s));
+    }
 
-    if (const Species* especie = findSpecies(minusculo)) return modelPath(*especie);
-
-    std::cerr << "Pokémon desconhecido: " << escolha << "\nDisponíveis:";
-    for (const Species& s : allSpecies()) std::cerr << " " << s.key;
-    std::cerr << "\n";
-    return "";
+    if (caminhos.empty()) {
+        std::cerr << "Nenhum Pokémon cadastrado para o time " << time << " (veja game/Species.cpp).\n";
+    }
+    return caminhos;
 }
 
 std::string tiposDe(const Pokemon& p) {
     std::string out = typeName(p.type1);
     if (p.type2 != Type::None) out += std::string(" / ") + typeName(p.type2);
     return out;
+}
+
+// Copia o estado de um time para os 6 slots da HUD
+void preencherSlots(std::array<HudTeamSlot, HudState::TEAM_SIZE>& slots, const Team& team) {
+    for (int i = 0; i < HudState::TEAM_SIZE; ++i) {
+        HudTeamSlot& slot = slots[i];
+        slot = HudTeamSlot{};
+        if (i >= team.size()) continue;   // slot vazio
+
+        const Pokemon& p = team.at(i);
+        slot.present = true;
+        slot.name = p.name;
+        slot.hp = p.hp;
+        slot.hpMax = p.hpMax;
+        slot.fainted = (p.hp <= 0 || p.state == PokemonState::Fainted);
+        slot.active = (i == team.activeIndex());
+    }
 }
 
 }  // namespace
@@ -65,13 +95,13 @@ Application& Application::instance() {
 // Inicialização
 // -----------------------------------------------------------------------------
 bool Application::init(int argc, char** argv, const AppOptions& options) {
-    // 1. Confere as tabelas de Pokémon e golpes e decide quais .glb usar
+    // 1. Confere as tabelas de Pokémon e golpes e decide quais .glb formam cada time
     validateGameData();
 
-    std::string inicial[2];
+    std::vector<std::string> caminhos[2];
     for (int s = 0; s < 2; ++s) {
-        inicial[s] = resolverPokemon(options.choice[s], s + 1);
-        if (inicial[s].empty()) return false;
+        caminhos[s] = montarTime(options.choice[s], s + 1);
+        if (caminhos[s].empty()) return false;
     }
 
     // 2. Inicializar GLUT e contexto OpenGL antes de criar qualquer recurso da GPU
@@ -86,8 +116,9 @@ bool Application::init(int argc, char** argv, const AppOptions& options) {
     arena.init();
     lighting.init();
 
-    // 3. Carregar os dois Pokémon (texturas só podem ser criadas depois da janela)
-    if (!player.load(inicial[0]) || !opponent.load(inicial[1])) return false;
+    // 3. Carregar os dois times (texturas só podem ser criadas depois da janela)
+    std::cout << "\nCarregando os times...\n";
+    if (!playerTeam.load(caminhos[0]) || !opponentTeam.load(caminhos[1])) return false;
     placePokemon();
     updateTitle();
     printHelp();
@@ -116,42 +147,71 @@ void Application::initGL() {
     glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
 }
 
-// Os dois ficam frente a frente no eixo x, cada um virado para o outro.
+// Os dois lados ficam frente a frente no eixo x, cada um virado para o outro.
 // Os modelos glTF olham para +z; girar 90 graus em y os vira para +x, e -90 para -x.
+// Todos os membros de um time usam o mesmo lugar: só o que está em campo aparece.
 void Application::placePokemon() {
-    player.transform.position = {-DISTANCIA_AO_CENTRO, 0.0f, 0.0f};
-    player.transform.rotation = {0.0f, 90.0f, 0.0f};
-
-    opponent.transform.position = {DISTANCIA_AO_CENTRO, 0.0f, 0.0f};
-    opponent.transform.rotation = {0.0f, -90.0f, 0.0f};
+    playerTeam.place({-DISTANCIA_AO_CENTRO, 0.0f, 0.0f}, {0.0f, 90.0f, 0.0f});
+    opponentTeam.place({DISTANCIA_AO_CENTRO, 0.0f, 0.0f}, {0.0f, -90.0f, 0.0f});
 }
 
 void Application::updateTitle() {
-    std::string titulo = "Pokémon Champions 3D - " + player.name + "  x  " + opponent.name;
+    std::string titulo = "Pokémon Champions 3D - " + playerTeam.active().name +
+                         "  x  " + opponentTeam.active().name;
+    if (titulo == lastTitle) return;   // só mexe na janela se o texto mudou
+    lastTitle = titulo;
     glutSetWindowTitle(titulo.c_str());
 }
 
 // Libera os recursos da GPU com o contexto ainda válido, antes de sair.
 void Application::shutdown() {
     resultScreen.reset();
-    player.unload();
-    opponent.unload();
+    playerTeam.unload();
+    opponentTeam.unload();
 }
 
 void Application::printHelp() const {
     std::cout << "\nControles:\n"
-                 "  1 a 4 ... golpes      R ... reinicia a batalha\n"
-                 "  ESPAÇO ... pausa / retoma      ESC ... sai\n"
+                 "  1 a 4 ... golpes      T ... menu de troca (depois 1 a 6)\n"
+                 "  R ... reinicia a batalha      ESPAÇO ... pausa / retoma      ESC ... sai\n"
                  "  mouse (arrastar / roda) ... câmera\n\n";
 
-    for (const Pokemon* p : {&player, &opponent}) {
-        std::cout << p->name << " (" << tiposDe(*p) << ")\n";
-        for (size_t i = 0; i < p->moves.size(); ++i) {
-            std::cout << "  [" << (i + 1) << "] " << p->moves[i].name
-                      << " - " << p->moves[i].type << ", dano " << p->moves[i].baseDamage << "\n";
+    for (const Team* team : {&playerTeam, &opponentTeam}) {
+        std::cout << (team == &playerTeam ? "Seu time:\n" : "Time do oponente:\n");
+        for (int i = 0; i < team->size(); ++i) {
+            std::cout << "  [" << (i + 1) << "] " << team->at(i).name
+                      << " (" << tiposDe(team->at(i)) << ")\n";
         }
     }
+
+    const Pokemon& lead = playerTeam.active();
+    std::cout << "\nGolpes de " << lead.name << ":\n";
+    for (size_t i = 0; i < lead.moves.size(); ++i) {
+        std::cout << "  [" << (i + 1) << "] " << lead.moves[i].name
+                  << " - " << lead.moves[i].type << ", dano " << lead.moves[i].baseDamage << "\n";
+    }
     std::cout << "\n";
+}
+
+// Reúne o que a HUD precisa: os 6 slots de cada time, o menu aberto e a mensagem do momento.
+HudState Application::makeHudState() const {
+    HudState st;
+    preencherSlots(st.playerTeam, playerTeam);
+    preencherSlots(st.opponentTeam, opponentTeam);
+
+    if (battle.needsForcedSwitch()) {
+        st.menuMode = HudMenuMode::ForcedSwitch;
+    } else if (battle.isSwitchMenuOpen()) {
+        st.menuMode = HudMenuMode::Switch;
+    } else {
+        st.menuMode = HudMenuMode::Moves;
+    }
+
+    // "Charizard usou Lança-chamas!", "Vai, Gengar!"... (a HUD já cuida do resto)
+    if (!paused && battle.isBusy()) {
+        st.customMessage = battle.statusMessage();
+    }
+    return st;
 }
 
 // -----------------------------------------------------------------------------
@@ -183,6 +243,9 @@ void Application::onDisplay() {
     arena.drawSky();
     lighting.apply();   // 2. luzes (depois da câmera)
 
+    Pokemon& player = playerTeam.active();
+    Pokemon& opponent = opponentTeam.active();
+
     // Holofote no turno do pokemon
     const bool choosingAttack =
         !paused &&
@@ -195,9 +258,9 @@ void Application::onDisplay() {
 
     arena.draw();       // 3. cenário
 
-    // 4. Pokémon e efeitos em dois passes (prática 03): primeiro TODOS os opacos,
-    //    depois os translúcidos (fogo, brilhos dos golpes), para o blend não ser
-    //    coberto por um opaco desenhado depois.
+    // 4. Pokémon em campo e efeitos em dois passes (prática 03): primeiro TODOS os
+    //    opacos, depois os translúcidos (fogo, brilhos dos golpes e das trocas), para o
+    //    blend não ser coberto por um opaco desenhado depois.
     player.drawOpaque();
     opponent.drawOpaque();
     battle.drawOpaque();
@@ -209,7 +272,7 @@ void Application::onDisplay() {
     opponent.drawTranslucent();
     battle.drawTranslucent();
 
-    hud.draw(player, opponent, battle, paused);
+    hud.draw(player, opponent, battle, paused, makeHudState());
 
     glutSwapBuffers();
 }
@@ -220,13 +283,12 @@ void Application::onIdle() {
     dt = std::min((currentMs - lastMs) / 1000.0f, DT_MAXIMO);
     lastMs = currentMs;
 
-    // Animações e batalha
-    // Atualiza a batalha enquanto estiver acontecendo
+    // Atualiza a batalha enquanto estiver acontecendo (só o Pokémon em campo anima)
     if (!paused &&
         battle.getState() != BattleState::Finished) {
 
-        player.update(dt);
-        opponent.update(dt);
+        playerTeam.active().update(dt);
+        opponentTeam.active().update(dt);
 
         battle.update(dt);
     }
@@ -234,14 +296,14 @@ void Application::onIdle() {
     // Atualiza a tela final
     if (battle.getState() == BattleState::Finished) {
 
-        bool playerWon = opponent.hp <= 0;
-
-        resultScreen.show(playerWon);
+        resultScreen.show(battle.didPlayerWin());
 
         if (!paused) {
             resultScreen.update(dt);
         }
     }
+
+    updateTitle();
     glutPostRedisplay();
 }
 
@@ -264,7 +326,7 @@ void Application::onMotion(int x, int y) {
     if (input.drag(x, y, dx, dy)) camera.orbit(dx, dy);
 }
 
-// Teclas do jogo: 1 a 4 (golpes), R (reiniciar), ESPAÇO (pausa) e ESC (sair).
+// Teclas do jogo: 1 a 6 (golpes ou troca), T (menu de troca), R, ESPAÇO e ESC.
 void Application::onKeyboard(unsigned char key) {
     switch (key) {
         case ' ': paused = !paused; break;
@@ -279,13 +341,25 @@ void Application::onKeyboard(unsigned char key) {
 
             paused = false;
 
-            updateTitle();
-
             break;
 
-        case '1': case '2': case '3': case '4':
-            if (!paused) battle.chooseMove(key - '1');
+        case 't': case 'T':
+            if (!paused) battle.toggleSwitchMenu();
             break;
+
+        case '1': case '2': case '3': case '4': case '5': case '6': {
+            if (paused) break;
+            int n = key - '1';
+
+            // No menu de troca (ou depois de um desmaio) os números escolhem o Pokémon;
+            // fora dele, 1 a 4 escolhem o golpe.
+            if (battle.needsForcedSwitch() || battle.isSwitchMenuOpen()) {
+                battle.requestSwitch(n);
+            } else if (n < 4) {
+                battle.chooseMove(n);
+            }
+            break;
+        }
 
         case 27:
             shutdown();
