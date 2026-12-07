@@ -1,11 +1,9 @@
 /*
- * Input.hpp - Estado de teclado e mouse.
+ * Input.hpp - Estado do mouse (arrastar para girar a câmera, roda para zoom).
  *
  * Só guarda e traduz os eventos do GLUT; quem decide o que fazer com eles
- * é a Application.
- *   - mouse: arrastar com o botão esquerdo (órbita) e roda (zoom);
- *   - teclado: quais teclas estão pressionadas agora, para ações contínuas
- *     (setas giram a câmera, +/- dão zoom) independentes da taxa de repetição.
+ * é a Application. As teclas do jogo (1 a 4, R, ESPAÇO, ESC) são tratadas
+ * direto no onKeyboard da Application.
  */
 #pragma once
 
@@ -13,7 +11,7 @@ class Input {
 public:
     enum class Wheel { None, Up, Down };
 
-    // --- Mouse ---
+    // Evento de botão do mouse (inicia/termina o arrasto com o botão esquerdo).
     void mouseButton(int button, int state, int x, int y);
 
     // Movimento com o botão pressionado. Retorna true e preenche dx/dy (pixels
@@ -23,23 +21,7 @@ public:
     // No freeglut a roda do mouse chega como os botões 3 (para cima) e 4 (para baixo).
     static Wheel wheelEvent(int button, int state);
 
-    // --- Teclado ---
-    // Letras são guardadas em minúsculo, '=' conta como '+' e '_' como '-'.
-    // Assim soltar o Shift antes da tecla não deixa nada "preso".
-    void keyDown(unsigned char key) { keys[normalize(key)] = true; }
-    void keyUp(unsigned char key) { keys[normalize(key)] = false; }
-    bool isKeyDown(unsigned char key) const { return keys[normalize(key)]; }
-
-    // Teclas especiais (setas): GLUT_KEY_LEFT, GLUT_KEY_UP, ...
-    void specialDown(int key) { if (key >= 0 && key < 256) specials[key] = true; }
-    void specialUp(int key) { if (key >= 0 && key < 256) specials[key] = false; }
-    bool isSpecialDown(int key) const { return key >= 0 && key < 256 && specials[key]; }
-
 private:
-    static unsigned char normalize(unsigned char k);
-
     bool dragging{false};
     int lastX{0}, lastY{0};
-    bool keys[256]{};
-    bool specials[256]{};
 };

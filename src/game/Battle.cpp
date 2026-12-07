@@ -2,8 +2,6 @@
 
 #include <iostream>
 #include <algorithm>
-#include "math/Bezier.hpp"
-#include <GL/glut.h>
 #include <random>
 
 Battle::Battle(Pokemon& player, Pokemon& opponent)
@@ -47,13 +45,14 @@ void Battle::update(float dt) {
         1.0f
     );
 
-    // Executa o golpe selecionado
-    if (selectedMove == 0) {
+    // Executa o golpe selecionado, conforme o tipo definido em MoveData.cpp:
+    // investida move o atacante; os demais (projetil, raio, onda) apenas
+    // aguardam o instante do impacto, e o desenho acompanha o tempo (t).
+    if (currentMove && currentMove->kind == MoveKind::Melee) {
         updateTackle(t);
     }
-
-    else if (selectedMove == 1) {
-        updateProjectile(t);
+    else if (t >= (currentMove ? currentMove->impactAt : 0.75f)) {
+        applyImpact();
     }
 
     // Aguarda o termino do ataque e da reacao ao dano
@@ -61,13 +60,12 @@ void Battle::update(float dt) {
         !atk.isPlayingOnce() &&
         !def.isPlayingOnce()) {
 
-        projectileActive = false;
-
         atk.transform.position = startPosition;
 
         atk.state = PokemonState::Idle;
 
         selectedMove = -1;
+        currentMove = nullptr;
 
         // Verifica se o alvo perdeu toda a vida
         if (def.hp <= 0) {
@@ -107,24 +105,28 @@ void Battle::updateTackle(float t) {
 
     Pokemon& atk = attacker();
 
+    // Momento do impacto (fracao do golpe) vem da definicao do golpe
+    const float impactAt = currentMove ? currentMove->impactAt : 0.55f;
+    const float retreatEnd = impactAt * 0.36f;
+
     // Recuar
-    if (t < 0.20f) {
+    if (t < retreatEnd) {
 
         atk.transform.position = lerp(
             startPosition,
             retreatPosition,
-            t / 0.20f
+            t / retreatEnd
         );
 
     }
 
     // Avancar
-    else if (t < 0.55f) {
+    else if (t < impactAt) {
 
         atk.transform.position = lerp(
             retreatPosition,
             attackPosition,
-            (t - 0.20f) / 0.35f
+            (t - retreatEnd) / (impactAt - retreatEnd)
         );
 
     }
@@ -135,79 +137,48 @@ void Battle::updateTackle(float t) {
         atk.transform.position = lerp(
             attackPosition,
             startPosition,
-            (t - 0.55f) / 0.45f
+            (t - impactAt) / (1.0f - impactAt)
         );
 
     }
 
     // Momento do impacto
-    if (t >= 0.55f) {
+    if (t >= impactAt) {
         applyImpact();
     }
 }
 
-void Battle::updateProjectile(float t) {
+MoveFxContext Battle::makeFxContext() const {
 
-    // Preparacao
-    if (t < 0.20f) {
+    const Pokemon& def = playerTurn ? opponent : player;
 
-        projectileActive = false;
-
-    }
-
-    // Deslocamento
-    else if (t < 0.75f) {
-
-        projectileActive = true;
-
-        float projectileT = (t - 0.20f) / 0.55f;
-
-        projectilePosition = bezier(
-            p0, p1, p2, p3, projectileT
-        );
-
-    }
-
-    // Impacto
-    else {
-
-        projectileActive = false;
-
-        applyImpact();
-    }
+    MoveFxContext ctx;
+    ctx.def = currentMove;
+    ctx.t = attackDuration > 0.0f
+        ? std::clamp(attackTime / attackDuration, 0.0f, 1.0f)
+        : 0.0f;
+    ctx.time = attackTime;
+    ctx.origin = startPosition;
+    ctx.target = def.transform.position;
+    ctx.p0 = p0;
+    ctx.p1 = p1;
+    ctx.p2 = p2;
+    ctx.p3 = p3;
+    return ctx;
 }
-void Battle::draw() const {
 
-    if (!projectileActive) return;
+void Battle::drawOpaque() const {
 
-    // Salva os estados do OpenGL
-    glPushAttrib(GL_ENABLE_BIT |
-                 GL_CURRENT_BIT |
-                 GL_DEPTH_BUFFER_BIT);
+    if (state != BattleState::ExecutingAttack || !currentMove) return;
 
-    glDisable(GL_LIGHTING);
-    glDisable(GL_TEXTURE_2D);
-    glDisable(GL_BLEND);
+    MoveVisuals::drawOpaque(makeFxContext());
+}
 
-    glEnable(GL_DEPTH_TEST);
-    glDepthMask(GL_TRUE);
+void Battle::drawTranslucent() const {
 
-    glPushMatrix();
+    if (state != BattleState::ExecutingAttack || !currentMove) return;
 
-        glTranslatef(
-            projectilePosition.x,
-            projectilePosition.y,
-            projectilePosition.z
-        );
-
-        glColor3f(0.1f, 0.6f, 1.0f);
-
-        glutSolidSphere(0.25f, 24, 24);
-
-    glPopMatrix();
-
-    // Restaura os estados anteriores
-    glPopAttrib();
+    MoveVisuals::drawTranslucent(makeFxContext());
 }
 
 Pokemon& Battle::attacker() {
@@ -226,22 +197,28 @@ void Battle::startAttack(int index) {
     selectedMove = index;
     started = true;
 
-    // Seleciona a animacao
-    bool animationStarted = atk.playAnimation(
-        index == 0 ? "Attack 1" : "Attack 2",
-        false
-    );
+    // Definicao do golpe (animacao, tempos e aparencia vem de MoveData.cpp)
+    currentMove = atk.moves[index].def;
 
-    if (!animationStarted && index == 1) {
+    // Seleciona a animacao do atacante
+    const std::string animation = currentMove
+        ? currentMove->animation
+        : (index == 0 ? "Attack 1" : "Attack 2");
+
+    bool animationStarted = atk.playAnimation(animation, false);
+
+    if (!animationStarted && animation != "Attack 1") {
         animationStarted = atk.playAnimation("Attack 1", false);
     }
 
     // Inicializa o tempo do ataque
     attackTime = 0.0f;
 
+    const float minDuration = currentMove ? currentMove->minDuration : 0.0f;
+
     attackDuration = animationStarted
-        ? std::max(0.001f, atk.animationDuration())
-        : 1.5f;
+        ? std::max({0.001f, atk.animationDuration(), minDuration})
+        : std::max(1.5f, minDuration);
 
     impactTriggered = false;
 
@@ -253,9 +230,7 @@ void Battle::startAttack(int index) {
     retreatPosition = startPosition - direction * 0.1f;
     attackPosition = startPosition + direction * 0.65f;
 
-    // Preparacao do projetil
-    projectileActive = false;
-
+    // Curva de Bezier do projetil (altura do arco vem do golpe)
     p0 = startPosition + direction * 0.18f;
     p0.y += 1.2f;
 
@@ -265,10 +240,10 @@ void Battle::startAttack(int index) {
     p1 = lerp(p0, p3, 0.33f);
     p2 = lerp(p0, p3, 0.66f);
 
-    p1.y += 1.5f;
-    p2.y += 1.5f;
+    const float arc = currentMove ? currentMove->arc : 1.5f;
 
-    projectilePosition = p0;
+    p1.y += arc;
+    p2.y += arc;
 
     // Atualiza os estados
     state = BattleState::ExecutingAttack;
@@ -382,7 +357,7 @@ void Battle::reset() {
     attackDuration = 0.0f;
 
     impactTriggered = false;
-    projectileActive = false;
+    currentMove = nullptr;
 
     std::cout << "\n--- Nova batalha ---\n";
 

@@ -4,32 +4,14 @@
 #include <cctype>
 #include <filesystem>
 #include <iostream>
-#include <map>
+
+#include "game/MoveData.hpp"
+#include "game/Species.hpp"
 
 namespace {
 
-// Altura de cada Pokémon na cena (em unidades). A chave é o nome do arquivo .glb
-// sem a extensão, em minúsculas. Ajuste os valores a olho até ficar bom.
-// Pokémon que não estiverem na lista usam ALTURA_PADRAO.
-const std::map<std::string, float> ALTURAS = {
-    {"pikachu",          0.9f},
-    {"mimikyu",          0.8f},
-    {"lucario",          1.6f},
-    {"hisuian_samurott", 2.0f},
-    {"garchomp",         2.3f},
-    {"charizard",        2.4f},
-    {"mega_charizard_x", 2.5f},
-    {"snorlax",          2.8f},
-};
+// Altura usada por Pokémon que não estão na tabela de Species.cpp
 constexpr float ALTURA_PADRAO = 2.0f;
-
-float alturaDaEspecie(const std::string& path) {
-    std::string chave = std::filesystem::path(path).stem().string();
-    std::transform(chave.begin(), chave.end(), chave.begin(),
-                   [](unsigned char c) { return std::tolower(c); });
-    auto it = ALTURAS.find(chave);
-    return it != ALTURAS.end() ? it->second : ALTURA_PADRAO;
-}
 
 // "hisuian_samurott.glb" -> "Hisuian Samurott"
 std::string nomeBonito(const std::string& path) {
@@ -54,7 +36,13 @@ bool Pokemon::load(const std::string& path) {
     if (!novo->loadFile(path)) return false;
     novo->initGLResources();
 
-    std::string nomeNovo = nomeBonito(path);
+    // Dados do Pokémon vêm da tabela de Species.cpp (pelo nome do arquivo)
+    const Species* especie = findSpecies(keyFromPath(path));
+    if (!especie) {
+        std::cout << "  aviso: \"" << keyFromPath(path) << "\" não está em Species.cpp; "
+                     "usando dados padrão (golpes genéricos)\n";
+    }
+    std::string nomeNovo = especie ? especie->name : nomeBonito(path);
     std::cout << "\nCarregando " << nomeNovo << " (" << path << ")\n";
     novo->printSummary(nomeNovo);
 
@@ -71,7 +59,7 @@ bool Pokemon::load(const std::string& path) {
     float novaEscala = 1.0f;
     Vec3 novoPivot{0.0f, 0.0f, 0.0f};
     if (novo->computeBounds(mn, mx) && (mx.y - mn.y) > 1e-4f) {
-        novaEscala = alturaDaEspecie(path) / (mx.y - mn.y);
+        novaEscala = (especie ? especie->height : ALTURA_PADRAO) / (mx.y - mn.y);
         novoPivot = {(mn.x + mx.x) * 0.5f, mn.y, (mn.z + mx.z) * 0.5f};
         std::cout << "  altura original: " << (mx.y - mn.y) << " -> escala aplicada: " << novaEscala << "\n";
     } else {
@@ -86,24 +74,42 @@ bool Pokemon::load(const std::string& path) {
     animTime = 0.0f;
     animationLoop = true;
 
-    // Inicializa os dados de batalha
-    hpMax = 100;
+    // Inicializa os dados de batalha (tipos, vida e golpes vêm de Species.cpp)
+    type1 = especie ? especie->type1 : Type::Normal;
+    type2 = especie ? especie->type2 : Type::None;
+    hpMax = especie ? especie->hp : 100;
     hp = hpMax;
     state = PokemonState::Idle;
 
-    // Golpes iniciais do Pokémon
-    moves = {
-        {"Investida", "Normal", 20, {}},
-        {"Pulso de Energia", "Normal", 30, {}}
+    // Golpes nas teclas 1 a 4. Sem espécie cadastrada, usa dois golpes genéricos.
+    moves.clear();
+    auto addMove = [this](const std::string& id) {
+        const MoveDef* def = findMove(id);
+        if (!def) return;
+        Move m;
+        m.name = def->name;
+        m.type = typeName(def->type);
+        m.baseDamage = def->baseDamage;
+        m.def = def;
+        moves.push_back(m);
     };
+    if (especie) {
+        for (const char* id : especie->moves) addMove(id);
+    } else {
+        addMove("tackle");
+        addMove("energy_pulse");
+    }
+
     std::cout << "\nDados de batalha:\n";
-    std::cout << "Pokemon: " << name << "\n";
+    std::cout << "Pokemon: " << name << " (" << typeName(type1)
+              << (type2 != Type::None ? std::string(" / ") + typeName(type2) : std::string()) << ")\n";
     std::cout << "HP: " << hp << "/" << hpMax << "\n";
 
     for (const auto& move : moves) {
         std::cout << "Golpe: " << move.name
-                << " | Dano: " << move.baseDamage
-                << "\n";
+                  << " | Tipo: " << move.type
+                  << " | Dano: " << move.baseDamage
+                  << "\n";
     }
 
     return true;

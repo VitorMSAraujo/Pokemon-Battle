@@ -4,36 +4,53 @@
 
 #include <algorithm>
 #include <cctype>
-#include <cmath>
 #include <cstdlib>
-#include <filesystem>
 #include <iostream>
 
-namespace fs = std::filesystem;
+#include "game/Species.hpp"
 
 namespace {
 
-constexpr const char* PASTA_MODELOS = "assets/models";
-constexpr const char* PASTAS_TIME[2] = {"assets/models/team_1", "assets/models/team_2"};
-
 constexpr float DISTANCIA_AO_CENTRO = 2.5f;   // cada Pokémon fica a este valor (em x) do centro
-constexpr float VELOCIDADE_ORBITA = 90.0f;    // graus por segundo (setas)
-constexpr float FATOR_ZOOM_POR_SEGUNDO = 0.4f;   // a distância vai a 40% em 1 s de tecla pressionada
 constexpr float DT_MAXIMO = 0.1f;             // evita saltos se a janela travar
 
-// Lista (em ordem alfabética) os .glb de uma pasta e de suas subpastas.
-std::vector<std::string> listarModelos(const std::string& pasta) {
-    std::vector<std::string> out;
-    std::error_code ec;
-    if (!fs::is_directory(pasta, ec)) return out;
+std::string toLower(std::string s) {
+    std::transform(s.begin(), s.end(), s.begin(), [](unsigned char c) { return std::tolower(c); });
+    return s;
+}
 
-    for (const auto& entry : fs::recursive_directory_iterator(pasta, ec)) {
-        if (!entry.is_regular_file(ec)) continue;
-        std::string ext = entry.path().extension().string();
-        std::transform(ext.begin(), ext.end(), ext.begin(), [](unsigned char c) { return std::tolower(c); });
-        if (ext == ".glb") out.push_back(entry.path().generic_string());
+bool endsWith(const std::string& s, const std::string& suffix) {
+    return s.size() >= suffix.size() && s.compare(s.size() - suffix.size(), suffix.size(), suffix) == 0;
+}
+
+// Transforma a escolha do usuário em caminho de .glb.
+//   ""               -> primeiro Pokémon do time (Species.cpp)
+//   "gengar"         -> assets/models/team_2/gengar.glb
+//   "x/y/outro.glb"  -> o próprio caminho
+std::string resolverPokemon(const std::string& escolha, int time) {
+    if (escolha.empty()) {
+        auto lista = teamSpecies(time);
+        if (lista.empty()) {
+            std::cerr << "Nenhum Pokémon cadastrado para o time " << time << " (veja game/Species.cpp).\n";
+            return "";
+        }
+        return modelPath(*lista.front());
     }
-    std::sort(out.begin(), out.end());
+
+    std::string minusculo = toLower(escolha);
+    if (endsWith(minusculo, ".glb")) return escolha;
+
+    if (const Species* especie = findSpecies(minusculo)) return modelPath(*especie);
+
+    std::cerr << "Pokémon desconhecido: " << escolha << "\nDisponíveis:";
+    for (const Species& s : allSpecies()) std::cerr << " " << s.key;
+    std::cerr << "\n";
+    return "";
+}
+
+std::string tiposDe(const Pokemon& p) {
+    std::string out = typeName(p.type1);
+    if (p.type2 != Type::None) out += std::string(" / ") + typeName(p.type2);
     return out;
 }
 
@@ -48,28 +65,13 @@ Application& Application::instance() {
 // Inicialização
 // -----------------------------------------------------------------------------
 bool Application::init(int argc, char** argv, const AppOptions& options) {
-    // 1. Descobrir os modelos disponíveis: um time por pasta (se a pasta do time
-    //    não existir, usa todos os .glb de assets/models)
-    std::vector<std::string> todos = listarModelos(PASTA_MODELOS);
+    // 1. Confere as tabelas de Pokémon e golpes e decide quais .glb usar
+    validateGameData();
+
     std::string inicial[2];
     for (int s = 0; s < 2; ++s) {
-        roster[s] = listarModelos(PASTAS_TIME[s]);
-        if (roster[s].empty()) roster[s] = todos;
-
-        if (!options.modelPaths[s].empty()) {
-            inicial[s] = options.modelPaths[s];
-            auto it = std::find(roster[s].begin(), roster[s].end(), inicial[s]);
-            if (it != roster[s].end()) rosterIdx[s] = static_cast<int>(it - roster[s].begin());
-        } else if (!roster[s].empty()) {
-            inicial[s] = roster[s][0];
-        }
-
-        if (inicial[s].empty()) {
-            std::cerr << "Nenhum modelo .glb encontrado. Coloque arquivos em assets/models/team_1 e team_2,\n"
-                         "execute a partir da pasta raiz do projeto ou informe os caminhos:\n"
-                         "  ./pokemon_2 assets/models/team_1/charizard.glb assets/models/team_2/lucario.glb\n";
-            return false;
-        }
+        inicial[s] = resolverPokemon(options.choice[s], s + 1);
+        if (inicial[s].empty()) return false;
     }
 
     // 2. Inicializar GLUT e contexto OpenGL antes de criar qualquer recurso da GPU
@@ -78,10 +80,10 @@ bool Application::init(int argc, char** argv, const AppOptions& options) {
     glutInitWindowSize(1000, 700);
     glutInitWindowPosition(100, 100);
     glutCreateWindow("Pokémon Champions 3D");
-    glutIgnoreKeyRepeat(1);   // teclas de ação disparam uma vez; o estado contínuo vem do Input
+    glutIgnoreKeyRepeat(1);   // segurar uma tecla não repete a ação
 
     initGL();
-		arena.init();
+    arena.init();
     lighting.init();
 
     // 3. Carregar os dois Pokémon (texturas só podem ser criadas depois da janela)
@@ -94,9 +96,6 @@ bool Application::init(int argc, char** argv, const AppOptions& options) {
     glutDisplayFunc(displayCb);
     glutReshapeFunc(reshapeCb);
     glutKeyboardFunc(keyboardCb);
-    glutKeyboardUpFunc(keyboardUpCb);
-    glutSpecialFunc(specialCb);
-    glutSpecialUpFunc(specialUpCb);
     glutMouseFunc(mouseCb);
     glutMotionFunc(motionCb);
     glutIdleFunc(idleCb);
@@ -127,24 +126,8 @@ void Application::placePokemon() {
     opponent.transform.rotation = {0.0f, -90.0f, 0.0f};
 }
 
-// Troca o modelo de um lado pelo próximo/anterior da lista (para validar cada .glb)
-void Application::cycleModel(int side, int step) {
-    const auto& lista = roster[side];
-    if (lista.empty()) return;
-
-    int n = static_cast<int>(lista.size());
-    int novo = ((rosterIdx[side] + step) % n + n) % n;
-    if (pokemon(side).load(lista[novo])) {
-        rosterIdx[side] = novo;
-    } else {
-        std::cerr << "Não foi possível carregar " << lista[novo] << "; mantendo o modelo atual.\n";
-    }
-    updateTitle();
-}
-
 void Application::updateTitle() {
-    std::string titulo = "Pokémon Champions 3D - " + player.name + " (" + player.animationName() + ")  x  " +
-                         opponent.name + " (" + opponent.animationName() + ")";
+    std::string titulo = "Pokémon Champions 3D - " + player.name + "  x  " + opponent.name;
     glutSetWindowTitle(titulo.c_str());
 }
 
@@ -155,18 +138,20 @@ void Application::shutdown() {
     opponent.unload();
 }
 
-void Application::printHelp() {
+void Application::printHelp() const {
     std::cout << "\nControles:\n"
-                 "  mouse (arrastar) / setas ... gira a câmera      roda / + e - ... zoom\n"
-                 "  N / n ... modelo anterior / próximo do jogador (esquerda)\n"
-                 "  O / o ... modelo anterior / próximo do oponente (direita)\n"
-                 "  A / a ... animação anterior / próxima do jogador\n"
-                 "  S / s ... animação anterior / próxima do oponente\n"
-                 "  1 ... Investida\n"
-                 "  2 ... Pulso de Energia\n"
-                 "  R ... reinicia a batalha\n"
-                 "  ESPAÇO ... pausa / retoma\n"  
-                 "  ESC ... sai\n\n";
+                 "  1 a 4 ... golpes      R ... reinicia a batalha\n"
+                 "  ESPAÇO ... pausa / retoma      ESC ... sai\n"
+                 "  mouse (arrastar / roda) ... câmera\n\n";
+
+    for (const Pokemon* p : {&player, &opponent}) {
+        std::cout << p->name << " (" << tiposDe(*p) << ")\n";
+        for (size_t i = 0; i < p->moves.size(); ++i) {
+            std::cout << "  [" << (i + 1) << "] " << p->moves[i].name
+                      << " - " << p->moves[i].type << ", dano " << p->moves[i].baseDamage << "\n";
+        }
+    }
+    std::cout << "\n";
 }
 
 // -----------------------------------------------------------------------------
@@ -178,9 +163,6 @@ void Application::reshapeCb(int w, int h) { instance().onReshape(w, h); }
 void Application::mouseCb(int button, int state, int x, int y) { instance().onMouse(button, state, x, y); }
 void Application::motionCb(int x, int y) { instance().onMotion(x, y); }
 void Application::keyboardCb(unsigned char key, int, int) { instance().onKeyboard(key); }
-void Application::keyboardUpCb(unsigned char key, int, int) { instance().input.keyUp(key); }
-void Application::specialCb(int key, int, int) { instance().input.specialDown(key); }
-void Application::specialUpCb(int key, int, int) { instance().input.specialUp(key); }
 
 // -----------------------------------------------------------------------------
 // Tratamento dos eventos
@@ -198,32 +180,34 @@ void Application::onDisplay() {
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 
     camera.apply();     // 1. câmera
-		arena.drawSky();
+    arena.drawSky();
     lighting.apply();   // 2. luzes (depois da câmera)
-	
-		// // holofote no turno do pokemon
-		const bool choosingAttack =
-				!paused &&
-				battle.isPlayerTurn() &&
-				battle.getState() == BattleState::ChoosingMove;
 
-		const auto& position = player.transform.position;
-		lighting.applyTurnSpotlight(position.x, position.y, position.z,
-																choosingAttack);
+    // Holofote no turno do pokemon
+    const bool choosingAttack =
+        !paused &&
+        battle.isPlayerTurn() &&
+        battle.getState() == BattleState::ChoosingMove;
+
+    const auto& position = player.transform.position;
+    lighting.applyTurnSpotlight(position.x, position.y, position.z,
+                                choosingAttack);
 
     arena.draw();       // 3. cenário
 
-    // 4. Pokémon em dois passes (prática 03): primeiro TODOS os opacos,
-    //    depois os translúcidos (fogo), para o blend não ser coberto por um opaco desenhado depois.
+    // 4. Pokémon e efeitos em dois passes (prática 03): primeiro TODOS os opacos,
+    //    depois os translúcidos (fogo, brilhos dos golpes), para o blend não ser
+    //    coberto por um opaco desenhado depois.
     player.drawOpaque();
     opponent.drawOpaque();
-    battle.draw();
-		if (choosingAttack) {
-				arena.drawTurnSpotlightBeam(position.x, position.y, position.z);
-		}
-		arena.drawLightGrid();
+    battle.drawOpaque();
+    if (choosingAttack) {
+        arena.drawTurnSpotlightBeam(position.x, position.y, position.z);
+    }
+    arena.drawLightGrid();
     player.drawTranslucent();
     opponent.drawTranslucent();
+    battle.drawTranslucent();
 
     hud.draw(player, opponent, battle, paused);
 
@@ -236,16 +220,6 @@ void Application::onIdle() {
     dt = std::min((currentMs - lastMs) / 1000.0f, DT_MAXIMO);
     lastMs = currentMs;
 
-    // Câmera pelo teclado: continua girando enquanto a tecla estiver pressionada
-    float passo = VELOCIDADE_ORBITA * dt;
-    if (input.isSpecialDown(GLUT_KEY_LEFT))  camera.rotate(+passo, 0.0f);
-    if (input.isSpecialDown(GLUT_KEY_RIGHT)) camera.rotate(-passo, 0.0f);
-    if (input.isSpecialDown(GLUT_KEY_UP))    camera.rotate(0.0f, +passo);
-    if (input.isSpecialDown(GLUT_KEY_DOWN))  camera.rotate(0.0f, -passo);
-    if (input.isKeyDown('+')) camera.zoom(std::pow(FATOR_ZOOM_POR_SEGUNDO, dt));
-    if (input.isKeyDown('-')) camera.zoom(std::pow(1.0f / FATOR_ZOOM_POR_SEGUNDO, dt));
-
-    // Animações
     // Animações e batalha
     // Atualiza a batalha enquanto estiver acontecendo
     if (!paused &&
@@ -290,23 +264,11 @@ void Application::onMotion(int x, int y) {
     if (input.drag(x, y, dx, dy)) camera.orbit(dx, dy);
 }
 
-// Ações de um toque só (o estado contínuo das teclas é lido no onIdle).
-// Minúscula = próximo, maiúscula (Shift) = anterior.
+// Teclas do jogo: 1 a 4 (golpes), R (reiniciar), ESPAÇO (pausa) e ESC (sair).
 void Application::onKeyboard(unsigned char key) {
-    input.keyDown(key);
-    // Impede trocar modelos ou animacoes durante um ataque
-    if (battle.hasStarted()) {
-        switch (key) {
-            case 'n': case 'N':
-            case 'o': case 'O':
-            case 'a': case 'A':
-            case 's': case 'S':
-                return;
-        }
-    }
-
     switch (key) {
         case ' ': paused = !paused; break;
+
         case 'r': case 'R':
 
             resultScreen.reset();
@@ -321,21 +283,8 @@ void Application::onKeyboard(unsigned char key) {
 
             break;
 
-        case 'n': cycleModel(0, +1); break;
-        case 'N': cycleModel(0, -1); break;
-        case 'o': cycleModel(1, +1); break;
-        case 'O': cycleModel(1, -1); break;
-
-        case 'a': player.selectAnimation(player.animationIndex() + 1); updateTitle(); break;
-        case 'A': player.selectAnimation(player.animationIndex() - 1); updateTitle(); break;
-        case 's': opponent.selectAnimation(opponent.animationIndex() + 1); updateTitle(); break;
-        case 'S': opponent.selectAnimation(opponent.animationIndex() - 1); updateTitle(); break;
-        case '1':
-            if (!paused) battle.chooseMove(0);
-            break;
-
-        case '2':
-            if (!paused) battle.chooseMove(1);
+        case '1': case '2': case '3': case '4':
+            if (!paused) battle.chooseMove(key - '1');
             break;
 
         case 27:

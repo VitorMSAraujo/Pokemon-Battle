@@ -3,34 +3,33 @@
  *
  * O GLUT é quem controla o loop principal (glutMainLoop) e chama funções
  * globais/estáticas. A Application registra esses callbacks e repassa cada
- * evento para os módulos: Camera, Lighting, Arena, Pokemon e Input.
+ * evento para os módulos: Camera, Lighting, Arena, Pokemon, Battle, Hud e Input.
  * Também calcula o deltaTime (tempo do último quadro, em segundos).
  *
- * Mouse:   botão esquerdo arrasta para girar | roda faz zoom
- * Teclado: setas giram a câmera | + e - dão zoom | ESPAÇO pausa | R reinicia
- *          N / n  modelo anterior / próximo do jogador (lado esquerdo)
- *          O / o  modelo anterior / próximo do oponente (lado direito)
- *          A / a  animação anterior / próxima do jogador
- *          S / s  animação anterior / próxima do oponente
- *          ESC    sai
+ * Teclas do jogo:
+ *   1 a 4 ... golpes do Pokémon do jogador (na ordem da HUD)
+ *   R ....... reinicia a batalha
+ *   ESPAÇO .. pausa / retoma
+ *   ESC ..... sai
+ * Mouse: botão esquerdo arrasta para girar a câmera | roda faz zoom
  */
 #pragma once
 
 #include <string>
-#include <vector>
 
 #include "app/Input.hpp"
 #include "game/Arena.hpp"
+#include "game/Battle.hpp"
 #include "game/Pokemon.hpp"
 #include "gfx/Camera.hpp"
-#include "gfx/Lighting.hpp"
-#include "game/Battle.hpp"
 #include "gfx/Hud.hpp"
+#include "gfx/Lighting.hpp"
 #include "gfx/ResultScreen.hpp"
 
 struct AppOptions {
-    // Caminhos dos .glb do jogador e do oponente ("" = usa o primeiro de cada time)
-    std::string modelPaths[2];
+    // Pokémon do jogador e do oponente: nome do Pokémon (ex.: "gengar") ou caminho
+    // de um .glb. Vazio = o primeiro Pokémon de cada time em Species.cpp.
+    std::string choice[2];
 };
 
 class Application {
@@ -56,9 +55,6 @@ private:
     static void mouseCb(int button, int state, int x, int y);
     static void motionCb(int x, int y);
     static void keyboardCb(unsigned char key, int x, int y);
-    static void keyboardUpCb(unsigned char key, int x, int y);
-    static void specialCb(int key, int x, int y);
-    static void specialUpCb(int key, int x, int y);
 
     void onDisplay();
     void onIdle();
@@ -69,12 +65,9 @@ private:
 
     void initGL();
     void placePokemon();
-    void cycleModel(int side, int step);
     void updateTitle();
     void shutdown();
-    static void printHelp();
-
-    Pokemon& pokemon(int side) { return side == 0 ? player : opponent; }
+    void printHelp() const;
 
     Pokemon player;     // lado esquerdo
     Pokemon opponent;   // lado direito
@@ -86,9 +79,6 @@ private:
 
     Hud hud;
     ResultScreen resultScreen;
-
-    std::vector<std::string> roster[2];   // .glb disponíveis para cada lado
-    int rosterIdx[2]{0, 0};
 
     bool paused{false};
     int lastMs{0};

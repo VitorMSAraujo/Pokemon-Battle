@@ -1,5 +1,7 @@
 #pragma once
 
+#include "fx/MoveVisuals.hpp"
+#include "game/MoveData.hpp"
 #include "game/Pokemon.hpp"
 
 // Estados da batalha
@@ -16,7 +18,11 @@ public:
 
     void update(float dt);
     void chooseMove(int index);
-    void draw() const;
+
+    // Efeito visual do golpe em andamento, em dois passes (prática 03):
+    // opacos junto com os Pokémon, translúcidos depois deles.
+    void drawOpaque() const;
+    void drawTranslucent() const;
 
     bool isBusy() const {
         return state == BattleState::ExecutingAttack ||
@@ -43,6 +49,7 @@ private:
     BattleState state{BattleState::ChoosingMove};
 
     int selectedMove{-1};
+    const MoveDef* currentMove{nullptr};   // definição do golpe em andamento (MoveData.cpp)
 
     // Controle temporal do ataque
     float attackTime{0.0f};
@@ -58,18 +65,11 @@ private:
 
     void updateTackle(float t);
 
-    // Controle do projetil
-    bool projectileActive{false};
-
-    Vec3 projectilePosition;
-
-    // Pontos de controle da curva
+    // Pontos de controle da curva de Bezier do projetil
     Vec3 p0;
     Vec3 p1;
     Vec3 p2;
     Vec3 p3;
-
-    void updateProjectile(float t);
 
     // Controle dos turnos
     bool playerTurn{true};
@@ -78,6 +78,9 @@ private:
     // Identifica o atacante e o alvo
     Pokemon& attacker();
     Pokemon& target();
+
+    // Dados que o desenho do golpe precisa
+    MoveFxContext makeFxContext() const;
 
     // Controle dos ataques
     void startAttack(int index);

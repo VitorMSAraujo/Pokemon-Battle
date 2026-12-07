@@ -1,8 +1,9 @@
 /*
  * Pokemon.hpp - Um Pokémon em campo: Model + Transform + dados de batalha.
  *
- * - O Model (.glb) é carregado e ajustado automaticamente: todos ficam com a mesma
- *   altura e com os pés em y = 0, não importa a escala do arquivo original.
+ * - O Model (.glb) é carregado e ajustado automaticamente: cada Pokémon recebe a
+ *   altura definida em Species.cpp, com os pés em y = 0, não importa a escala do arquivo.
+ * - Nome, tipos, vida e golpes vêm da tabela de Species.cpp (e os golpes de MoveData.cpp).
  * - O Transform diz onde o Pokémon está na arena e para onde olha.
  * - Os campos de batalha (hp, moves, state) são o CONTRATO com a Battle (Fase 2).
  *
@@ -15,6 +16,7 @@
 #include <vector>
 
 #include "game/Move.hpp"
+#include "game/Type.hpp"
 #include "gfx/Model.hpp"
 #include "math/Math3D.hpp"
 #include "math/Transform.hpp"
@@ -51,6 +53,8 @@ public:
 
     // --- Dados de batalha (contrato com a Battle) ---
     std::string name;
+    Type type1{Type::Normal};
+    Type type2{Type::None};
     int hp{100};
     int hpMax{100};
     PokemonState state{PokemonState::Idle};

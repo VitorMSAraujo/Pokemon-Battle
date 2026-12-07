@@ -323,6 +323,11 @@ Color moveTypeColor(const std::string& rawType) {
     if (t == "dark" || t == "sombrio")                      return {0.46f, 0.42f, 0.52f, 1.0f};
     if (t == "flying" || t == "voador")                     return {0.55f, 0.66f, 0.98f, 1.0f};
     if (t == "steel" || t == "aco" || t == "aço")           return {0.62f, 0.69f, 0.78f, 1.0f};
+    if (t == "ground" || t == "terrestre")                  return {0.89f, 0.75f, 0.40f, 1.0f};
+    if (t == "rock" || t == "pedra")                        return {0.72f, 0.65f, 0.42f, 1.0f};
+    if (t == "poison" || t == "venenoso")                   return {0.64f, 0.25f, 0.79f, 1.0f};
+    if (t == "fairy" || t == "fada")                        return {0.93f, 0.57f, 0.93f, 1.0f};
+    if (t == "bug" || t == "inseto")                        return {0.65f, 0.73f, 0.12f, 1.0f};
     return {0.66f, 0.70f, 0.78f, 1.0f}; // Normal / padrao
 }
 
