@@ -95,8 +95,8 @@ Para experimentar as quatro famílias visuais, use Lucario para ver um projétil
 
 | Integrante | Contribuições  | 
 | --- | --- | 
-| Alyssom Martim |  |
-| Gabriel Lucena |  |
+| Alysson Martim | Implementação da lógica inicial de batalha, movimentação e animação dos ataques, utilização de curvas de Bézier nas trajetórias dos projéteis e desenvolvimento da tela animada de vitória e derrota. |
+| Gabriel Lucena | Desenvolvimento da arena, aplicação de texturas e iluminação do ambiente. |
 | Vitor Araújo |  |
 
 ## Dificuldades encontradas

@@ -48,7 +48,6 @@ void Lighting::init() {
 
 void Lighting::apply() const {
     // Luz 0: direcional (w = 0), branca quente, é a luz principal
-    GLfloat light0Pos[] = {0.6f, 1.0f, 0.8f, 0.0f};
 		GLfloat light0Diff[] = {0.32f, 0.30f, 0.28f, 1.0f};
 		GLfloat light0Amb[]  = {0.2f, 0.2f, 0.2f, 1.0f};
 
@@ -56,7 +55,7 @@ void Lighting::apply() const {
     GLfloat light1Pos[] = {-0.8f, 0.3f, -0.6f, 0.0f};
 		GLfloat light1Diff[] = {0.08f, 0.12f, 0.20f, 1.0f};
 	
-    glLightfv(GL_LIGHT0, GL_POSITION, light0Pos);
+    glLightfv(GL_LIGHT0, GL_POSITION, sunDirection);
     glLightfv(GL_LIGHT0, GL_DIFFUSE, light0Diff);
     glLightfv(GL_LIGHT0, GL_AMBIENT, light0Amb);
     glLightfv(GL_LIGHT1, GL_POSITION, light1Pos);
@@ -86,10 +85,8 @@ void Lighting::applyTurnSpotlight(float x, float y, float z, bool enabled) const
         return;
     }
 
-		constexpr GLfloat sourceY = 10.0f;
-
-		const GLfloat position[] = {0.0f, sourceY, 0.0f, 1.0f};
-		const GLfloat direction[] = {x, y - sourceY, z};
+		const GLfloat position[] = {0.0f, spotlightHeight, 0.0f, 1.0f};
+		const GLfloat direction[] = {x, y - spotlightHeight, z};
 
     glLightfv(GL_LIGHT2, GL_POSITION, position);
     glLightfv(GL_LIGHT2, GL_SPOT_DIRECTION, direction);

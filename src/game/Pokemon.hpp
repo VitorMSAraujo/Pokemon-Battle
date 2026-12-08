@@ -32,6 +32,7 @@ public:
 
     void update(float dt);
     void drawOpaque() const;
+    void drawShadow() const;
     void drawTranslucent() const;
 
     // --- Animações ---

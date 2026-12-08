@@ -1,4 +1,5 @@
 #include "game/Arena.hpp"
+#include "gfx/Lighting.hpp"
 #include "stb_image.h"
 
 #include <GL/glut.h>
@@ -60,7 +61,13 @@ void Arena::draw() const
 		glPushAttrib(GL_LIGHTING_BIT);
 		glEnable(GL_LIGHTING);
 		glShadeModel(GL_SMOOTH);
+		// Marca no stencil a superfície que pode receber sombra.
+		glPushAttrib(GL_STENCIL_BUFFER_BIT);
+		glEnable(GL_STENCIL_TEST);
+		glStencilFunc(GL_ALWAYS, 1, 1);
+		glStencilOp(GL_KEEP, GL_KEEP, GL_REPLACE);
 		gluDisk(disk.get(), 0.0, floorRadius, 128, 48);
+		glPopAttrib();
 		glPopAttrib();
 
 		glPopMatrix();
@@ -274,11 +281,10 @@ void Arena::drawSky() const {
 
 void Arena::drawTurnSpotlightBeam(float x, float y, float z) const {
     constexpr int segments = 48;
-    constexpr float sourceHeight = 10.0f; // Mesma altura de GL_LIGHT2.
     constexpr float cutoff = 9.0f;      // Mesmo GL_SPOT_CUTOFF.
     constexpr float radians = 3.14159265f / 180.0f;
 
-    const float topY = sourceHeight;
+    const float topY = Lighting::spotlightHeight;
     const float baseY = y + 0.02f;
     const float radius = (topY - baseY) * std::tan(cutoff * radians);
 
