@@ -6,6 +6,7 @@ private:
 	unsigned int floorTextureId = 0;
 	unsigned int emblemTextureId = 0;
 	unsigned int skyTextureId = 0;
+	unsigned int grandstandTextureId = 0;
 
 public:
     void init();
