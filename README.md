@@ -101,15 +101,55 @@ Para experimentar as quatro famílias visuais, use Lucario para ver um projétil
 
 ## Dificuldades encontradas
 
+### Adaptação dos modelos e animações `.glb`
+
+Uma das principais dificuldades foi adaptar modelos originalmente produzidos para motores de jogo modernas ao pipeline fixo do OpenGL 2.1, utilizando GLU e FreeGLUT. Como esse ambiente não oferece um sistema pronto para reprodução de animações esqueléticas, foi necessário implementar a leitura e o processamento desses dados.
+
+O carregamento com `cgltf` envolveu a interpretação da hierarquia de nós, dos ossos, das matrizes inversas de ligação e dos canais de animação. As posições e escalas são interpoladas linearmente, enquanto as rotações utilizam quaternions com interpolação esférica. Depois disso, as matrizes das juntas são calculadas e aplicadas aos vértices por meio de **skinning na CPU**, considerando a influência de até quatro ossos por vértice.
+
+Também foi necessário tratar diferenças entre os modelos, como escalas, pivôs, orientações e nomes de animações. A normalização da altura e do apoio dos pés permitiu que Pokémon com proporções distintas ocupassem corretamente a mesma arena. A seleção de clipes como `Battle Idle`, `Attack 1`, `Attack 2`, `Damage 1` e `Down` exigiu alternativas para modelos que não possuíam todas essas animações.
+
+### Sincronização entre animação, ataque e batalha
+
+A reprodução isolada das animações não foi suficiente: foi preciso sincronizar o clipe do Pokémon, o deslocamento do atacante, o nascimento e o trajeto do golpe, o instante do impacto, a reação do adversário e a aplicação do dano.
+
+Para isso, a execução do ataque utiliza um tempo normalizado, com momentos configuráveis de lançamento e impacto. Esse controle evita que o dano seja aplicado antes de o golpe alcançar visualmente o alvo ou mais de uma vez durante o mesmo ataque. As animações de ataque e reação são executadas uma única vez e, ao terminarem, retornam ao repouso. O mesmo cuidado foi necessário para coordenar desmaios, trocas e a entrada do próximo Pokémon.
+
+### Modelagem e animação dos ataques
+
+Os efeitos dos golpes foram construídos proceduralmente, sem depender de animações prontas para cada ataque. Foram utilizadas primitivas geométricas do OpenGL, GLU e FreeGLUT, como esferas, toroides, cubos e linhas, combinadas com transformações, interpolação e curvas de Bézier.
+
+Essa abordagem permitiu criar quatro famílias visuais:
+
+- **Projéteis:** esferas que podem crescer durante a carga, percorrer curvas de Bézier, pulsar e deixar rastros;
+- **Investidas:** deslocamento do atacante, aproximação do alvo, impacto e retorno à posição inicial;
+- **Raios:** trajetos em zigue-zague com ramificações, núcleo luminoso e variação visual ao longo do tempo;
+- **Ondas de choque:** anéis que se expandem pelo piso e fragmentos arremessados durante o impacto.
+
+A principal dificuldade foi fazer com que golpes construídos com formas relativamente simples apresentassem identidade, movimento e impacto visual satisfatórios. Além da geometria, foi necessário ajustar cores, brilho, escala, duração, trajetória, transparência e sincronização para cada situação.
+
+### Transparência, iluminação e desempenho
+
+Os brilhos e efeitos translúcidos exigiram cuidado com a ordem de desenho, a mistura aditiva e a escrita no buffer de profundidade. Os objetos opacos são desenhados antes das partes translúcidas, evitando que elementos posteriores ocultem indevidamente os efeitos.
+
+Também foi necessário preservar e restaurar corretamente os estados do OpenGL entre os diferentes passes de desenho. Como o skinning é realizado na CPU, o custo de atualizar todos os vértices dos modelos animados se tornou outra limitação importante, especialmente em cenas com modelos mais detalhados.
+
 ## Melhorias futuras
 
-- **Camera**: movimento cinematografico de camera em/entre cada turno, efeito de golpe final e impacto do ataque (camera shaking).
+- **Animações dos Pokémon:** ampliar o repertório de clipes de ataque, reação e desmaio; implementar transições suaves entre animações; sincronizar melhor os movimentos corporais com cada golpe; e aprimorar o desaparecimento dos Pokémon derrotados.
 
-- **Arena e Ambiente**: adição de mais elementos na arena como pilares, torcida e desenvolvimento de mais ambiente de batalha.
+- **Ataques e efeitos visuais:** criar efeitos mais específicos para cada golpe, em vez de reutilizar a mesma aparência com diferentes cores; aplicar texturas animadas às esferas e demais geometrias; adicionar partículas, rastros, fragmentos, ondas de energia e impactos mais detalhados; e melhorar as etapas de preparação, lançamento, colisão e dissipação.
 
-- **Ataques e Efeitos**: incremento de mais ataques aos pokemons com variacoes de efeitos.
+- **Modelagem dos golpes:** substituir gradualmente algumas primitivas por malhas próprias e mais expressivas, como chamas, rochas, lâminas de energia e barreiras, mantendo a construção procedural para o movimento e a variação dos efeitos.
 
-- **Mecânica de Jogo**: introduzir mecanica classica de tipos de ataques e pokemons (água, fada, terra, etc..), trazendo dinamismo e estrategia ao jogo. 
+- **Arena e ambientação:** adicionar pilares, torcida, elementos decorativos e maior detalhamento à arquibancada; criar novas arenas e variações de horário, clima e iluminação; e incorporar sombras e efeitos de impacto no piso.
 
-- **Animações**: Esvaecer pokemons ao serem derrotados.
+- **Câmera:** implementar movimentos cinematográficos entre os turnos, enquadramentos específicos para golpes, aproximação durante ataques especiais, tremor de câmera no impacto e uma apresentação especial para o golpe final.
+
+- **Mecânicas de batalha:** implementar efetividade entre tipos, ordem de ação baseada em velocidade, precisão dos golpes, PP, efeitos de status e outras regras clássicas da franquia, aumentando o peso estratégico das escolhas.
+
+- **Áudio e apresentação:** adicionar músicas, efeitos sonoros de golpes, reações dos Pokémon e sons de interface, sincronizando o áudio com os momentos de lançamento e impacto.
+
+- **Desempenho e arquitetura:** concluir o gerenciamento dos efeitos por meio das interfaces já previstas, melhorar o reuso de recursos e estudar a migração do skinning para a GPU, reduzindo o custo de processamento por quadro.
+
 
