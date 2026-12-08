@@ -101,7 +101,11 @@ void Arena::draw() const
 		glPopAttrib();
 
 		// ------------ ARQUIBANCADA --------------
-		glDisable(GL_TEXTURE_2D);
+		// glDisable(GL_TEXTURE_2D);
+		glEnable(GL_TEXTURE_2D);
+		glBindTexture(GL_TEXTURE_2D, grandstandTextureId);
+		glTexEnvi(GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_MODULATE);
+		
 		for (int row = 0; row < grandstandRows; ++row) 
 		{
 				const float innerRadius = grandStandRadius + row * grandstandRowDepth;
@@ -119,9 +123,13 @@ void Arena::draw() const
 						const float angle = fullCircle * (segment % grandstandSegments) / grandstandSegments;
 						const float x = std::cos(angle);
 						const float z = std::sin(angle);
+						const float u = 24.0f * segment / grandstandSegments;
 
+						glTexCoord2f(u, 1.0f);
 						glVertex3f(outerRadius * x, top, outerRadius * z);
-        		glVertex3f(innerRadius * x, top, innerRadius * z);
+
+						glTexCoord2f(u, 0.0f);
+						glVertex3f(innerRadius * x, top, innerRadius * z);
 				}
 				glEnd();
 
@@ -134,42 +142,46 @@ void Arena::draw() const
 						const float angle = fullCircle * (segment % grandstandSegments) / grandstandSegments;
 						const float x = std::cos(angle);
 						const float z = std::sin(angle);
+						const float u = 24.0f * segment / grandstandSegments;
 
 						glNormal3f(-x, 0.0f, -z);
+
+						glTexCoord2f(u, 1.0f);
 						glVertex3f(innerRadius * x, top, innerRadius * z);
+
+						glTexCoord2f(u, 0.0f);
 						glVertex3f(innerRadius * x, bottom, innerRadius * z);
 				}
 				glEnd();
 
-				// Parede externa da arquibancada.
-				const float wallOuterRadius = grandStandRadius + grandstandRows * grandstandRowDepth;
-				const float wallHeight = grandstandRows * grandstandRowHeight;
+		}
 
-				glBegin(GL_QUAD_STRIP);
+		// Parede externa da arquibancada.
+		const float wallOuterRadius = grandStandRadius + grandstandRows * grandstandRowDepth;
+		const float wallHeight = grandstandRows * grandstandRowHeight;
 
-				for (int segment = 0; segment <= grandstandSegments; ++segment) {
-						const float angle = fullCircle * (segment % grandstandSegments) / grandstandSegments;
-						const float x = std::cos(angle);
-						const float z = std::sin(angle);
+		glBegin(GL_QUAD_STRIP);
 
-						glNormal3f(x, 0.0f, z);
-						glVertex3f(wallOuterRadius * x, 0.0f, wallOuterRadius * z);
-						glVertex3f(wallOuterRadius * x, wallHeight, wallOuterRadius * z);
-				}
-				glEnd();
+		for (int segment = 0; segment <= grandstandSegments; ++segment) {
+				const float angle = fullCircle * (segment % grandstandSegments) / grandstandSegments;
+				const float x = std::cos(angle);
+				const float z = std::sin(angle);
 
-				// Base da arena.
-				glPushAttrib(GL_ENABLE_BIT | GL_CURRENT_BIT);
+				glNormal3f(x, 0.0f, z);
+				glVertex3f(wallOuterRadius * x, 0.0f, wallOuterRadius * z);
+				glVertex3f(wallOuterRadius * x, wallHeight, wallOuterRadius * z);
+		}
+		glEnd();
 
-				glPushMatrix();
-				glRotatef(90.0f, 1.0f, 0.0f, 0.0f);
-				gluDisk(disk.get(), 0.0, outerRadius, grandstandSegments, 1);
-				glPopMatrix();
+		// Base da arena.
+		glPushAttrib(GL_ENABLE_BIT | GL_CURRENT_BIT);
 
-				glPopAttrib();
+		glPushMatrix();
+		glRotatef(90.0f, 1.0f, 0.0f, 0.0f);
+		gluDisk(disk.get(), 0.0, wallOuterRadius, grandstandSegments, 1);
+		glPopMatrix();
 
-				glEnd();
-			}
+		glPopAttrib();
 
     glPopAttrib();
 }
@@ -262,8 +274,8 @@ void Arena::drawSky() const {
 
 void Arena::drawTurnSpotlightBeam(float x, float y, float z) const {
     constexpr int segments = 48;
-    constexpr float sourceHeight = 5.0f; // Mesma altura de GL_LIGHT2.
-    constexpr float cutoff = 18.0f;      // Mesmo GL_SPOT_CUTOFF.
+    constexpr float sourceHeight = 10.0f; // Mesma altura de GL_LIGHT2.
+    constexpr float cutoff = 9.0f;      // Mesmo GL_SPOT_CUTOFF.
     constexpr float radians = 3.14159265f / 180.0f;
 
     const float topY = sourceHeight;
@@ -378,5 +390,33 @@ void Arena::init()
 											GL_RGB, GL_UNSIGNED_BYTE, skyPixels);
 
 		stbi_image_free(skyPixels);
+		glBindTexture(GL_TEXTURE_2D, 0);
+
+		// ------------- GRANDSTAND TEXTURE -------------
+		int grandstandWidth = 0;
+		int grandstandHeight = 0;
+		unsigned char* grandstandPixels = stbi_load(
+			"assets/textures/concreto.jpg", 
+			&grandstandWidth, &grandstandHeight, nullptr, STBI_rgb
+		);
+
+		if (!grandstandPixels) {
+				std::cerr << "Erro ao carregar " << "assets/textures/concreto.png" << ": "
+									<< stbi_failure_reason() << '\n';
+				return;
+		}
+
+    glGenTextures(1, &grandstandTextureId);
+    glBindTexture(GL_TEXTURE_2D, grandstandTextureId);
+
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+
+    gluBuild2DMipmaps(GL_TEXTURE_2D, GL_RGB, grandstandWidth, grandstandHeight,
+                      GL_RGB, GL_UNSIGNED_BYTE, grandstandPixels);
+
+		stbi_image_free(grandstandPixels);
 		glBindTexture(GL_TEXTURE_2D, 0);
 }

@@ -256,16 +256,17 @@ void Application::onDisplay() {
     Pokemon& player = playerTeam.active();
     Pokemon& opponent = opponentTeam.active();
 
-    // Holofote no turno do pokemon
-    const bool choosingAttack =
-        !paused &&
-        !camera.isCinematic() &&
-        battle.isPlayerTurn() &&
-        battle.getState() == BattleState::ChoosingMove;
+    // Holofote no pokemon
+		const auto state = battle.getState();
+		const bool playerTurn = battle.isPlayerTurn();
 
-    const auto& position = player.transform.position;
-    lighting.applyTurnSpotlight(position.x, position.y, position.z,
-                                choosingAttack);
+		const bool spotlightActive = !paused && (
+				(playerTurn && state == BattleState::ChoosingMove) ||
+				state == BattleState::ExecutingAttack
+		);
+
+		const auto& position = (playerTurn ? player : opponent).transform.position;
+		lighting.applyTurnSpotlight(position.x, position.y, position.z, spotlightActive);
 
     arena.draw();       // 3. cenário
 
@@ -275,9 +276,9 @@ void Application::onDisplay() {
     player.drawOpaque();
     opponent.drawOpaque();
     battle.drawOpaque();
-    if (choosingAttack) {
-        arena.drawTurnSpotlightBeam(position.x, position.y, position.z);
-    }
+		if (spotlightActive) {
+				arena.drawTurnSpotlightBeam(position.x, position.y, position.z);
+		}
     arena.drawLightGrid();
     player.drawTranslucent();
     opponent.drawTranslucent();

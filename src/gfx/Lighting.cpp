@@ -25,9 +25,9 @@ void Lighting::init() {
 		glDisable(GL_LIGHT2);
 		glLightfv(GL_LIGHT2, GL_DIFFUSE, spotlightColor);
 		glLightfv(GL_LIGHT2, GL_AMBIENT, spotlightAmbient);
-		glLightf(GL_LIGHT2, GL_SPOT_CUTOFF, 18.0f);
+		glLightf(GL_LIGHT2, GL_SPOT_CUTOFF, 9.0f);
 		glLightf(GL_LIGHT2, GL_SPOT_EXPONENT, 12.0f);
-		glLightf(GL_LIGHT2, GL_CONSTANT_ATTENUATION, 0.65f);
+		glLightf(GL_LIGHT2, GL_CONSTANT_ATTENUATION, 0.705f);
 
 		// Luz roxa emitida pelo piso da arena.
 		const GLfloat purple[] = {0.5f, 0.11f, 0.8f, 1.0f};
@@ -86,7 +86,7 @@ void Lighting::applyTurnSpotlight(float x, float y, float z, bool enabled) const
         return;
     }
 
-		constexpr GLfloat sourceY = 5.0f;
+		constexpr GLfloat sourceY = 10.0f;
 
 		const GLfloat position[] = {0.0f, sourceY, 0.0f, 1.0f};
 		const GLfloat direction[] = {x, y - sourceY, z};
