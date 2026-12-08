@@ -274,8 +274,8 @@ void Arena::drawSky() const {
 
 void Arena::drawTurnSpotlightBeam(float x, float y, float z) const {
     constexpr int segments = 48;
-    constexpr float sourceHeight = 5.0f; // Mesma altura de GL_LIGHT2.
-    constexpr float cutoff = 18.0f;      // Mesmo GL_SPOT_CUTOFF.
+    constexpr float sourceHeight = 10.0f; // Mesma altura de GL_LIGHT2.
+    constexpr float cutoff = 9.0f;      // Mesmo GL_SPOT_CUTOFF.
     constexpr float radians = 3.14159265f / 180.0f;
 
     const float topY = sourceHeight;
