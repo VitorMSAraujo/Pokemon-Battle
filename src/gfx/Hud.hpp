@@ -9,11 +9,11 @@
 // Modo exibido no painel inferior direito da HUD
 enum class HudMenuMode {
     Moves,         // Grade 2x2 de golpes + botao [T] Trocar Pokemon
-    Switch,        // Grade de 6 slots para troca voluntaria no turno
-    ForcedSwitch   // Grade de 6 slots obrigatoria quando o Pokemon ativo desmaia
+    Switch,        // Grade de slots para troca voluntaria no turno
+    ForcedSwitch   // Grade de slots obrigatoria quando o Pokemon ativo desmaia
 };
 
-// Dados de cada um dos 6 slots de um time
+// Dados de cada slot de um time
 struct HudTeamSlot {
     std::string name;
     int hp{100};
@@ -23,14 +23,14 @@ struct HudTeamSlot {
     bool active{false};    // true = Pokemon atualmente em campo
 };
 
-// Contexto opcional para integrar times de 6 Pokemon e menu de troca
+// Contexto opcional para integrar os times e o menu de troca
 struct HudState {
-    static constexpr int TEAM_SIZE = 6;
+    static constexpr int TEAM_SIZE = 3;   // Pokemon por time (igual a Team::SIZE)
 
     std::array<HudTeamSlot, TEAM_SIZE> playerTeam{};
     std::array<HudTeamSlot, TEAM_SIZE> opponentTeam{};
     HudMenuMode menuMode{HudMenuMode::Moves};
-    int highlightedSlot{-1};    // destaca um slot na grade de troca (0..5)
+    int highlightedSlot{-1};    // destaca um slot na grade de troca (0..TEAM_SIZE-1)
     std::string customMessage;  // se preenchida, substitui o texto do dialogo
 };
 
@@ -44,7 +44,7 @@ public:
         bool paused
     ) const;
 
-    // Versao completa com suporte a 6 pokebolas reais por lado e menu de troca
+    // Versao completa com as pokebolas reais de cada lado e o menu de troca
     void draw(
         const Pokemon& player,
         const Pokemon& opponent,

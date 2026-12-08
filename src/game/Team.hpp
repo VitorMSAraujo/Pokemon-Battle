@@ -14,7 +14,7 @@
 
 class Team {
 public:
-    static constexpr int SIZE = 6;
+    static constexpr int SIZE = 3;   // Pokémon por time (a HUD usa HudState::TEAM_SIZE, mantenha igual)
 
     // Carrega os Pokémon (um .glb por caminho, até SIZE). Devolve false se algum falhar.
     bool load(const std::vector<std::string>& paths);

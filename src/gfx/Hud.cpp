@@ -376,7 +376,7 @@ void drawGlossyHpBar(float x, float y, float w, float h, float ratio, bool showB
     }
 }
 
-// Placa superior de vida + bandeja de 6 Pokebolas (espelhada para jogador / oponente)
+// Placa superior de vida + bandeja de Pokebolas (espelhada para jogador / oponente)
 void drawPokemonPlate(
     const Pokemon& pokemon,
     const std::array<HudTeamSlot, HudState::TEAM_SIZE>& team,
@@ -442,7 +442,7 @@ void drawPokemonPlate(
     drawTextRight(innerX + innerW, y + 9.0f, hpStr,
                   GLUT_BITMAP_9_BY_15, COL_TEXT, true);
 
-    // Bandeja acoplada logo abaixo com as 6 Pokebolas do time
+    // Bandeja acoplada logo abaixo com as Pokebolas do time
     constexpr float trayH = 26.0f;
     const float trayW = std::min(width - 14.0f, 224.0f);
     const float trayX = isPlayer ? x : (x + width - trayW);
@@ -647,7 +647,7 @@ void drawMovesPanel(
     }
 }
 
-// Modo 2 do painel direito: Grade 3x2 com os 6 Pokémon do time para troca
+// Modo 2 do painel direito: grade com os Pokémon do time para troca
 void drawSwitchPanel(
     float x, float y, float w, float h,
     const std::array<HudTeamSlot, HudState::TEAM_SIZE>& playerTeam,
@@ -663,9 +663,10 @@ void drawSwitchPanel(
     const float innerX = x + padX;
     const float innerW = w - padX * 2.0f;
 
+    const std::string keys = "[1-" + std::to_string(HudState::TEAM_SIZE) + "]";
     std::string title = forced
-        ? "TROCA OBRIGATÓRIA - ESCOLHA O PRÓXIMO [1-6]"
-        : "ESCOLHA UM POKÉMON PARA ENTRAR [1-6]";
+        ? "TROCA OBRIGATÓRIA - ESCOLHA O PRÓXIMO " + keys
+        : "ESCOLHA UM POKÉMON PARA ENTRAR " + keys;
     drawText(innerX + 2.0f, y + h - 20.0f,
              fitText(GLUT_BITMAP_HELVETICA_12, title, innerW - (forced ? 6.0f : 86.0f)),
              GLUT_BITMAP_HELVETICA_12, headerAccent, true);
@@ -675,17 +676,21 @@ void drawSwitchPanel(
                       "[T] Voltar", GLUT_BITMAP_HELVETICA_12, COL_TEXT_MUTED, false);
     }
 
-    // Grade 3 colunas x 2 linhas = 6 slots do time
-    const float gridTop    = y + h - 28.0f;
-    const float gridBottom = y + 11.0f;
-    const float gridH      = gridTop - gridBottom;
+    // Grade de 3 colunas; as linhas dependem do tamanho do time (3 Pokémon = 1 linha, 6 = 2 linhas)
+    constexpr int cols     = 3;
+    constexpr int rows     = (HudState::TEAM_SIZE + cols - 1) / cols;
+    const float areaTop    = y + h - 28.0f;
+    const float areaBottom = y + 11.0f;
+    const float areaH      = areaTop - areaBottom;
     constexpr float gap    = 7.0f;
-    const float cellW      = (innerW - gap * 2.0f) / 3.0f;
-    const float cellH      = (gridH - gap) * 0.5f;
+    const float cellW      = (innerW - gap * (cols - 1)) / cols;
+    const float cellH      = std::min((areaH - gap * (rows - 1)) / rows, 72.0f);
+    const float blockH     = rows * cellH + (rows - 1) * gap;
+    const float gridTop    = areaTop - (areaH - blockH) * 0.5f;   // centraliza a grade na área
 
     for (int i = 0; i < HudState::TEAM_SIZE; ++i) {
-        int col = i % 3;
-        int row = i / 3;
+        int col = i % cols;
+        int row = i / cols;
         float cx = innerX + col * (cellW + gap);
         float cy = gridTop - (row + 1) * cellH - row * gap;
 
@@ -744,7 +749,7 @@ void drawSwitchPanel(
     }
 }
 
-// Cria um HudState padrao de 6 slots caso a chamada antiga de 4 argumentos seja usada
+// Cria um HudState padrao caso a chamada antiga de 4 argumentos seja usada
 HudState makeDefaultState(const Pokemon& player, const Pokemon& opponent) {
     HudState st;
 
@@ -828,7 +833,7 @@ void Hud::draw(
     glLoadIdentity();
 
     // -------------------------------------------------------------------------
-    // 1. Placas superiores de HP + 6 Pokebolas de cada lado
+    // 1. Placas superiores de HP + Pokebolas de cada lado
     // -------------------------------------------------------------------------
     const float marginX = 20.0f;
     const float topY = static_cast<float>(height) - 98.0f;
@@ -891,9 +896,9 @@ void Hud::draw(
 
     std::string hintText;
     if (state.menuMode == HudMenuMode::ForcedSwitch) {
-        hintText = "[1-6] Enviar próximo Pokémon";
+        hintText = "[1-" + std::to_string(HudState::TEAM_SIZE) + "] Enviar próximo Pokémon";
     } else if (state.menuMode == HudMenuMode::Switch) {
-        hintText = "[1-6] Trocar   |   [T] Voltar aos golpes";
+        hintText = "[1-" + std::to_string(HudState::TEAM_SIZE) + "] Trocar   |   [T] Voltar aos golpes";
     } else {
         hintText = "[1-4] Golpes   |   [T] Trocar   |   [R] Reiniciar";
     }

@@ -6,13 +6,15 @@
  * evento para os módulos: Camera, Lighting, Arena, Team, Battle, Hud e Input.
  * Também calcula o deltaTime (tempo do último quadro, em segundos).
  *
- * Batalha: 6 Pokémon de cada lado, até um dos times ficar sem nenhum de pé.
+ * Batalha: Team::SIZE Pokémon de cada lado (hoje 3), até um dos times ficar sem nenhum de pé.
+ * A batalha abre com um voo de câmera em curvas de Bézier (Camera::startIntro).
  *
  * Teclas do jogo:
  *   1 a 4 ... golpes do Pokémon em campo (na ordem da HUD)
  *   T ....... abre/fecha o menu de troca de Pokémon (gasta o turno)
- *   1 a 6 ... no menu de troca (ou quando o seu Pokémon desmaia): escolhe quem entra
- *   R ....... reinicia a batalha
+ *   1 a 3 ... no menu de troca (ou quando o seu Pokémon desmaia): escolhe quem entra
+ *   ENTER ... pula o voo de câmera da abertura
+ *   R ....... reinicia a batalha (com novo voo de câmera)
  *   ESPAÇO .. pausa / retoma
  *   ESC ..... sai
  * Mouse: botão esquerdo arrasta para girar a câmera | roda faz zoom
@@ -69,6 +71,7 @@ private:
 
     void initGL();
     void placePokemon();
+    void startBattleIntro();   // volta a câmera à pose padrão e inicia o voo de abertura
     void updateTitle();
     void shutdown();
     void printHelp() const;

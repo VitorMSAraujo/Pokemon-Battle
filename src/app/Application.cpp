@@ -120,6 +120,7 @@ bool Application::init(int argc, char** argv, const AppOptions& options) {
     std::cout << "\nCarregando os times...\n";
     if (!playerTeam.load(caminhos[0]) || !opponentTeam.load(caminhos[1])) return false;
     placePokemon();
+    startBattleIntro();
     updateTitle();
     printHelp();
 
@@ -155,6 +156,14 @@ void Application::placePokemon() {
     opponentTeam.place({DISTANCIA_AO_CENTRO, 0.0f, 0.0f}, {0.0f, -90.0f, 0.0f});
 }
 
+// A batalha abre com a câmera voando pela arena em curvas de Bézier (prática 06):
+// visão ampla -> oponente -> jogador -> pose da batalha. ENTER pula.
+void Application::startBattleIntro() {
+    camera.resetPose();
+    camera.startIntro(playerTeam.active().transform.position,
+                      opponentTeam.active().transform.position);
+}
+
 void Application::updateTitle() {
     std::string titulo = "Pokémon Champions 3D - " + playerTeam.active().name +
                          "  x  " + opponentTeam.active().name;
@@ -172,7 +181,8 @@ void Application::shutdown() {
 
 void Application::printHelp() const {
     std::cout << "\nControles:\n"
-                 "  1 a 4 ... golpes      T ... menu de troca (depois 1 a 6)\n"
+                 "  1 a 4 ... golpes      T ... menu de troca (depois 1 a " << Team::SIZE << ")\n"
+                 "  ENTER ... pula o voo de câmera da abertura\n"
                  "  R ... reinicia a batalha      ESPAÇO ... pausa / retoma      ESC ... sai\n"
                  "  mouse (arrastar / roda) ... câmera\n\n";
 
@@ -249,6 +259,7 @@ void Application::onDisplay() {
     // Holofote no turno do pokemon
     const bool choosingAttack =
         !paused &&
+        !camera.isCinematic() &&
         battle.isPlayerTurn() &&
         battle.getState() == BattleState::ChoosingMove;
 
@@ -272,7 +283,10 @@ void Application::onDisplay() {
     opponent.drawTranslucent();
     battle.drawTranslucent();
 
-    hud.draw(player, opponent, battle, paused, makeHudState());
+    // Durante o voo de câmera a HUD fica escondida (só a cena)
+    if (!camera.isCinematic()) {
+        hud.draw(player, opponent, battle, paused, makeHudState());
+    }
 
     glutSwapBuffers();
 }
@@ -282,6 +296,11 @@ void Application::onIdle() {
     int currentMs = glutGet(GLUT_ELAPSED_TIME);
     dt = std::min((currentMs - lastMs) / 1000.0f, DT_MAXIMO);
     lastMs = currentMs;
+
+    // Voo de câmera da abertura
+    if (!paused) {
+        camera.update(dt);
+    }
 
     // Atualiza a batalha enquanto estiver acontecendo (só o Pokémon em campo anima)
     if (!paused &&
@@ -326,10 +345,16 @@ void Application::onMotion(int x, int y) {
     if (input.drag(x, y, dx, dy)) camera.orbit(dx, dy);
 }
 
-// Teclas do jogo: 1 a 6 (golpes ou troca), T (menu de troca), R, ESPAÇO e ESC.
+// Teclas do jogo: 1 a 4 (golpes), T (menu de troca), 1 a 3 (troca), ENTER, R, ESPAÇO e ESC.
 void Application::onKeyboard(unsigned char key) {
+    const bool intro = camera.isCinematic();   // durante o voo de câmera só valem ENTER, R, ESPAÇO e ESC
+
     switch (key) {
         case ' ': paused = !paused; break;
+
+        case 13:   // ENTER
+            camera.skipIntro();
+            break;
 
         case 'r': case 'R':
 
@@ -339,19 +364,22 @@ void Application::onKeyboard(unsigned char key) {
 
             placePokemon();
 
+            startBattleIntro();
+
             paused = false;
 
             break;
 
         case 't': case 'T':
-            if (!paused) battle.toggleSwitchMenu();
+            if (!paused && !intro) battle.toggleSwitchMenu();
             break;
 
         case '1': case '2': case '3': case '4': case '5': case '6': {
-            if (paused) break;
+            if (paused || intro) break;
             int n = key - '1';
 
-            // No menu de troca (ou depois de um desmaio) os números escolhem o Pokémon;
+            // No menu de troca (ou depois de um desmaio) os números escolhem o Pokémon
+            // (números além do tamanho do time são recusados pela Battle);
             // fora dele, 1 a 4 escolhem o golpe.
             if (battle.needsForcedSwitch() || battle.isSwitchMenuOpen()) {
                 battle.requestSwitch(n);
