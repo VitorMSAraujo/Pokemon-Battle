@@ -166,6 +166,7 @@ void Arena::draw() const
 		// Parede externa da arquibancada.
 		const float wallOuterRadius = grandStandRadius + grandstandRows * grandstandRowDepth;
 		const float wallHeight = grandstandRows * grandstandRowHeight;
+		const float arenaBaseY = -0.4f;
 
 		glBegin(GL_QUAD_STRIP);
 
@@ -175,7 +176,7 @@ void Arena::draw() const
 				const float z = std::sin(angle);
 
 				glNormal3f(x, 0.0f, z);
-				glVertex3f(wallOuterRadius * x, 0.0f, wallOuterRadius * z);
+				glVertex3f(wallOuterRadius * x, arenaBaseY, wallOuterRadius * z);
 				glVertex3f(wallOuterRadius * x, wallHeight, wallOuterRadius * z);
 		}
 		glEnd();
@@ -184,6 +185,7 @@ void Arena::draw() const
 		glPushAttrib(GL_ENABLE_BIT | GL_CURRENT_BIT);
 
 		glPushMatrix();
+		glTranslatef(0.0f, arenaBaseY, 0.0f);
 		glRotatef(90.0f, 1.0f, 0.0f, 0.0f);
 		gluDisk(disk.get(), 0.0, wallOuterRadius, grandstandSegments, 1);
 		glPopMatrix();
