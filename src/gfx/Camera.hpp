@@ -1,62 +1,76 @@
 /*
- * Camera.hpp - Câmera orbital e voo cinematográfico (práticas 02 e 06).
+ * Camera.hpp - Câmera orbital e voo cinematográfico da arena.
  *
- * Dois modos:
- *   Free       câmera orbital: gira em torno de um alvo (yaw/pitch) a uma distância (gluLookAt)
- *   Cinematic  voo de abertura: o olho e o ponto observado percorrem caminhos de Bézier
- *              (BezierPath) e, ao fim, a câmera cai na pose Free sem nenhum salto
+ * Responsabilidades:
+ *   - configurar a projeção em perspectiva (gluPerspective) e o viewport no reshape;
+ *   - operar em dois modos distintos:
+ *       * Free      : câmera orbital em coordenadas esféricas (yaw, pitch, distance)
+ *                     ao redor de um ponto alvo (target) via gluLookAt;
+ *       * Cinematic : voo de abertura suave sobre curvas de Bézier (BezierPath) para
+ *                     a posição do olho e o ponto observado, convergindo sem salto
+ *                     para a pose padrão de batalha ao término da introdução.
  */
 #pragma once
 
 #include "math/BezierPath.hpp"
 #include "math/Math3D.hpp"
 
+// Modos de operação da câmera da cena 3D.
 enum class CameraMode { Free, Cinematic };
 
 class Camera {
 public:
-    // Ajusta viewport e projeção em perspectiva. Chamar no reshape.
+    // Ajusta o viewport e a matriz de projeção em perspectiva. Chamar no reshape.
     void reshape(int w, int h);
 
-    // Zera a modelview e posiciona a câmera (gluLookAt). Chamar no início do display.
+    // Reinicia a matriz MODELVIEW e aplica a transformação de visualização (gluLookAt).
     void apply() const;
 
-    // Avança o voo cinematográfico (se houver um em andamento).
+    // Avança o tempo do voo cinematográfico enquanto o modo Cinematic estiver ativo.
     void update(float dt);
 
-    // Começa o voo de abertura: visão ampla -> perto do oponente -> perto do jogador -> pose da batalha.
+    // Inicia o voo de abertura: vista aérea -> oponente -> jogador -> pose de batalha.
     void startIntro(const Vec3& playerPos, const Vec3& opponentPos);
+
+    // Interrompe imediatamente o voo de abertura e retorna ao controle orbital livre.
     void skipIntro();
+
+    // Indica se a câmera está executando a animação cinematográfica inicial.
     bool isCinematic() const { return mode == CameraMode::Cinematic; }
 
-    // Volta à pose orbital padrão (e cancela qualquer voo).
+    // Restaura os parâmetros orbitais padrão e cancela qualquer voo em andamento.
     void resetPose() { *this = Camera{}; }
 
-    // Gira em torno do alvo, em graus. Ignorado durante o voo.
+    // Rotaciona a câmera ao redor do alvo em graus (ignorado durante o voo).
     void rotate(float dYaw, float dPitch);
 
-    // Gira conforme o movimento do mouse, em pixels. Ignorado durante o voo.
+    // Converte o deslocamento do mouse em pixels para rotação orbital (ignorado no voo).
     void orbit(int dx, int dy);
 
-    // Aproxima (factor < 1) ou afasta (factor > 1) a câmera, dentro de um limite. Ignorado durante o voo.
+    // Aproxima (factor < 1) ou afasta (factor > 1) a câmera dentro dos limites definidos.
     void zoom(float factor);
 
-    // Onde está o olho e o que ele observa agora (no modo atual).
+    // Retorna a posição mundial atual do observador (olho) no modo ativo.
     Vec3 eyePosition() const;
+
+    // Retorna o ponto mundial atualmente observado pela câmera no modo ativo.
     Vec3 lookAtPoint() const;
 
 private:
+    // Converte coordenadas esféricas (yaw, pitch, distance) em posição cartesiana 3D.
     Vec3 orbitEye() const;
-    float introProgress() const;   // 0..1 com início e fim suaves
+
+    // Normaliza o tempo da introdução em [0, 1] com suavização (smoothstep).
+    float introProgress() const;
 
     CameraMode mode{CameraMode::Free};
 
-    // Modo Free
+    // Parâmetros da câmera orbital (modo Free)
     float yaw{25.0f}, pitch{15.0f}, distance{9.0f};
     Vec3 target{0.0f, 1.0f, 0.0f};
 
-    // Modo Cinematic
-    BezierPath eyePath;       // por onde o olho passa
-    BezierPath targetPath;    // o que o olho observa a cada instante
-    float introTime{0.0f};
+    // Trajetórias de Bézier da câmera cinematográfica (modo Cinematic)
+    BezierPath eyePath;       // trajetória percorrida pela posição do olho
+    BezierPath targetPath;    // trajetória do ponto focal observado a cada instante
+    float introTime{0.0f};    // tempo decorrido desde o início do voo de abertura
 };

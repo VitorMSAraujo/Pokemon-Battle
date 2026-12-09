@@ -9,6 +9,7 @@
 #include <cmath>
 #include <iostream>
 
+// Dimensões e parâmetros geométricos da arena
 constexpr GLdouble floorRadius = 8.0f;
 constexpr GLint floorSlices = 64;
 
@@ -27,6 +28,9 @@ constexpr int gridLightLineCount = static_cast<int>(floorRadius / gridSpacing);
 
 constexpr float emblemRadius = floorRadius / 3.0;
 
+// -----------------------------------------------------------------------------
+// Desenho principal da arena: piso, emblema central e arquibancada
+// -----------------------------------------------------------------------------
 void Arena::draw() const 
 {
     static const std::unique_ptr<GLUquadric, decltype(&gluDeleteQuadric)> // Reutiliza o quadric entre quadros e o libera ao sair.
@@ -38,14 +42,17 @@ void Arena::draw() const
 		glPushAttrib(GL_ENABLE_BIT | GL_CURRENT_BIT);
 		glDisable(GL_LIGHTING);
 
+		// Ativa mapeamento de textura 2D modulada pela iluminação (prática 05)
 		glEnable(GL_TEXTURE_2D);
 		glBindTexture(GL_TEXTURE_2D, floorTextureId);
 		glTexEnvi(GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_MODULATE);
 		glColor3f(1.0f, 1.0f, 1.0f);
 
+		// Habilita coordenadas de textura e normais suaves na quádrica (prática 04 e 05)
 		gluQuadricTexture(disk.get(), GL_TRUE);
 		gluQuadricNormals(disk.get(), GLU_SMOOTH);
 
+		// Escala a matriz de textura para repetir o ladrilho ao longo do piso (prática 05)
 		glMatrixMode(GL_TEXTURE);
 		glPushMatrix();
 		glLoadIdentity();
@@ -54,14 +61,15 @@ void Arena::draw() const
 		glTranslatef(-repeats * 0.5f, -repeats * 0.5f, 0.0f);
 		glScalef(repeats, repeats, 1.0f);
 
+		// Rotaciona -90 graus em X para deitar o disco no plano XZ (prática 02)
 		glMatrixMode(GL_MODELVIEW);
 		glPushMatrix();
 		glRotatef(-90.0f, 1.0f, 0.0f, 0.0f);
 
 		glPushAttrib(GL_LIGHTING_BIT);
 		glEnable(GL_LIGHTING);
-		glShadeModel(GL_SMOOTH);
-		// Marca no stencil a superfície que pode receber sombra.
+		glShadeModel(GL_SMOOTH); // Sombreamento suave de Gouraud (prática 04)
+		// Marca no stencil a superfície que pode receber sombra planar (prática 03).
 		glPushAttrib(GL_STENCIL_BUFFER_BIT);
 		glEnable(GL_STENCIL_TEST);
 		glStencilFunc(GL_ALWAYS, 1, 1);
@@ -87,7 +95,7 @@ void Arena::draw() const
 		glColor3f(1.0f, 1.0f, 1.0f);
 
 
-		// Evita a disputa de profundidade entre os dois discos.
+		// Evita a disputa de profundidade (z-fighting) entre o emblema e o piso (prática 03).
 		glEnable(GL_POLYGON_OFFSET_FILL);
 		glPolygonOffset(-1.0f, -1.0f);
 
@@ -108,6 +116,7 @@ void Arena::draw() const
 		glPopAttrib();
 
 		// ------------ ARQUIBANCADA --------------
+		// Constrói degraus circulares em GL_QUAD_STRIP com normais (prática 04) e UVs (prática 05)
 		// glDisable(GL_TEXTURE_2D);
 		glEnable(GL_TEXTURE_2D);
 		glBindTexture(GL_TEXTURE_2D, grandstandTextureId);
@@ -120,7 +129,7 @@ void Arena::draw() const
 				const float bottom = row * grandstandRowHeight;
 				const float top = bottom + grandstandRowHeight;
 
-				// Superfície do assento, voltada para cima.
+				// Superfície do assento, voltada para cima (normal +Y).
 				glColor3f(0.223529f, 0.137255f, 0.286275f);
 				glBegin(GL_QUAD_STRIP);
 				glNormal3f(0.0f, 1.0f, 0.0f);
@@ -140,7 +149,7 @@ void Arena::draw() const
 				}
 				glEnd();
 
-				// Frente do degrau, voltada para o centro da arena.
+				// Frente do degrau, voltada para o centro da arena (normal radial interna).
 				glColor3f(0.176471f, 0.094118f, 0.239216f);
 				glBegin(GL_QUAD_STRIP);
 
@@ -163,7 +172,7 @@ void Arena::draw() const
 
 		}
 
-		// Parede externa da arquibancada.
+		// Parede externa da arquibancada (normal radial externa).
 		const float wallOuterRadius = grandStandRadius + grandstandRows * grandstandRowDepth;
 		const float wallHeight = grandstandRows * grandstandRowHeight;
 		const float arenaBaseY = -0.4f;
@@ -181,7 +190,7 @@ void Arena::draw() const
 		}
 		glEnd();
 
-		// Base da arena.
+		// Base inferior da arena fechada com disco quádrico (prática 02).
 		glPushAttrib(GL_ENABLE_BIT | GL_CURRENT_BIT);
 
 		glPushMatrix();
@@ -195,6 +204,9 @@ void Arena::draw() const
     glPopAttrib();
 }
 
+// -----------------------------------------------------------------------------
+// Grade luminosa translúcida sobre o piso (blend aditivo sem escrita no Z-Buffer - prática 03)
+// -----------------------------------------------------------------------------
 void Arena::drawLightGrid() const 
 {
     glPushAttrib(GL_ENABLE_BIT | GL_COLOR_BUFFER_BIT |
@@ -203,12 +215,12 @@ void Arena::drawLightGrid() const
     glDisable(GL_LIGHTING);
     glDisable(GL_TEXTURE_2D);
     glDisable(GL_CULL_FACE);         // A faixa aparece dos dois lados.
-    glShadeModel(GL_SMOOTH);
+    glShadeModel(GL_SMOOTH);         // Interpola o alpha de 0.2 na base até 0.0 no topo (prática 04).
 
     glEnable(GL_BLEND);
     glBlendFunc(GL_SRC_ALPHA, GL_ONE);
     glEnable(GL_DEPTH_TEST);
-    glDepthMask(GL_FALSE);
+    glDepthMask(GL_FALSE);           // Não oculta objetos translúcidos desenhados depois (prática 03).
 
     glBegin(GL_QUADS);
 
@@ -217,7 +229,7 @@ void Arena::drawLightGrid() const
         const float offset = i * gridSpacing;
         if (std::abs(offset) >= floorRadius) continue;
 
-        // Limite da linha na borda circular do piso.
+        // Limite da linha na borda circular do piso (x^2 + z^2 = R^2).
         const float extent = std::sqrt(floorRadius * floorRadius - offset * offset);
 
         // Faixa paralela ao eixo X.
@@ -241,6 +253,9 @@ void Arena::drawLightGrid() const
     glPopAttrib();
 }
 
+// -----------------------------------------------------------------------------
+// Cúpula celeste (Skydome): esfera texturizada vista pelo lado de dentro (prática 05)
+// -----------------------------------------------------------------------------
 void Arena::drawSky() const {
     if (skyTextureId == 0) return;
 
@@ -249,6 +264,7 @@ void Arena::drawSky() const {
 
     if (!sphere) return;
 
+    // Orienta as normais/faces para o interior da esfera (prática 05)
     gluQuadricOrientation(sphere.get(), GLU_INSIDE);
     gluQuadricTexture(sphere.get(), GL_TRUE);
 
@@ -257,12 +273,12 @@ void Arena::drawSky() const {
 
     glDisable(GL_LIGHTING);
     glDisable(GL_BLEND);
-    glDisable(GL_DEPTH_TEST);
+    glDisable(GL_DEPTH_TEST);        // O céu fica sempre ao fundo, sem testar profundidade (prática 03)
     glDepthMask(GL_FALSE);
 
     glEnable(GL_TEXTURE_2D);
     glBindTexture(GL_TEXTURE_2D, skyTextureId);
-    glTexEnvi(GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_REPLACE);
+    glTexEnvi(GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_REPLACE); // Cor pura da textura (prática 05)
 
     glMatrixMode(GL_TEXTURE);
     glPushMatrix();
@@ -270,7 +286,7 @@ void Arena::drawSky() const {
 
     glMatrixMode(GL_MODELVIEW);
     glPushMatrix();
-    glRotatef(-90.0f, 1.0f, 0.0f, 0.0f); // Alinha o eixo da esfera com +Y.
+    glRotatef(-90.0f, 1.0f, 0.0f, 0.0f); // Alinha o eixo polar da esfera com +Y (prática 02).
     gluSphere(sphere.get(), 50.0, 64, 32);
     glPopMatrix();
 
@@ -281,9 +297,12 @@ void Arena::drawSky() const {
     glPopAttrib();
 }
 
+// -----------------------------------------------------------------------------
+// Feixe cônico translúcido do holofote sobre o Pokémon ativo (prática 03 e 04)
+// -----------------------------------------------------------------------------
 void Arena::drawTurnSpotlightBeam(float x, float y, float z) const {
     constexpr int segments = 48;
-    constexpr float cutoff = 9.0f;      // Mesmo GL_SPOT_CUTOFF.
+    constexpr float cutoff = 9.0f;      // Mesmo ângulo de abertura GL_SPOT_CUTOFF da luz (prática 04).
     constexpr float radians = 3.14159265f / 180.0f;
 
     const float topY = Lighting::spotlightHeight;
@@ -303,6 +322,7 @@ void Arena::drawTurnSpotlightBeam(float x, float y, float z) const {
     glEnable(GL_DEPTH_TEST);
     glDepthMask(GL_FALSE);
 
+    // Desenha um cone de luz partindo do topo (0, topY, 0) até o círculo no chão (x, baseY, z)
     glBegin(GL_TRIANGLE_FAN);
     glColor4f(1.0f, 1.0f, 1.0f, 0.12f);
 		glVertex3f(0.0f, topY, 0.0f);
@@ -318,6 +338,9 @@ void Arena::drawTurnSpotlightBeam(float x, float y, float z) const {
     glPopAttrib();
 }
 
+// -----------------------------------------------------------------------------
+// Carregamento das texturas da arena com stb_image e mipmaps (prática 05)
+// -----------------------------------------------------------------------------
 void Arena::init() 
 {
 		// ------------- FLOOR TEXTURE -------------
@@ -335,6 +358,7 @@ void Arena::init()
     glGenTextures(1, &floorTextureId);
     glBindTexture(GL_TEXTURE_2D, floorTextureId);
 
+    // Repetição em S e T com filtragem trilinear via mipmaps (prática 05)
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
@@ -362,6 +386,7 @@ void Arena::init()
 		glGenTextures(1, &emblemTextureId);
 		glBindTexture(GL_TEXTURE_2D, emblemTextureId);
 
+		// Grampeamento nas bordas (GL_CLAMP_TO_EDGE) para não repetir o emblema (prática 05)
 		glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
 		glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
 		glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
@@ -389,6 +414,7 @@ void Arena::init()
 		glGenTextures(1, &skyTextureId);
 		glBindTexture(GL_TEXTURE_2D, skyTextureId);
 
+		// Repetição horizontal (S) e grampeamento vertical nos polos (T) (prática 05)
 		glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
 		glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
 		glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);

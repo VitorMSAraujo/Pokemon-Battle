@@ -1,3 +1,11 @@
+/*
+ * Battle.hpp - Máquina de estados e regras da batalha Pokémon por turnos.
+ *
+ * Controla o fluxo completo da partida: escolha de golpes, cálculo da trajetória
+ * em curva de Bézier dos projéteis (prática 06), animações de investida e troca
+ * por interpolação (prática 02), aplicação de dano, desmaios e sincronização
+ * dos efeitos visuais em dois passes (prática 03).
+ */
 #pragma once
 
 #include <string>
@@ -7,32 +15,34 @@
 #include "game/Pokemon.hpp"
 #include "game/Team.hpp"
 
-// Estados da batalha
+// Estados da máquina de estados da batalha
 enum class BattleState {
-    ChoosingMove,      // o jogador escolhe um golpe (ou abre o menu de troca)
-    ExecutingAttack,   // um golpe esta em andamento
-    Fainting,          // animacao de desmaio
-    Switching,         // um Pokemon sai de campo e outro entra
-    ForcedSwitch,      // o Pokemon do jogador desmaiou: ele precisa escolher o proximo
-    Finished           // um dos times ficou sem Pokemon
+    ChoosingMove,      // O jogador escolhe um golpe (ou abre o menu de troca)
+    ExecutingAttack,   // Um golpe está em andamento (animação e efeito visual)
+    Fainting,          // Animação de desmaio do Pokémon derrotado
+    Switching,         // Um Pokémon sai de campo (encolhe) e outro entra (cresce)
+    ForcedSwitch,      // O Pokémon do jogador desmaiou: precisa escolher o próximo
+    Finished           // Um dos times ficou sem Pokémon vivos (fim da partida)
 };
 
 class Battle {
 public:
     Battle(Team& playerTeam, Team& opponentTeam);
 
+    // Avança a lógica da batalha, temporizadores de ataque e trocas em dt segundos
     void update(float dt);
 
-    // --- Acoes do jogador ---
-    void chooseMove(int index);          // golpe 0..3 do Pokemon em campo
-    bool requestSwitch(int slot);        // troca para o slot 0..5 do time (true se comecou)
-    void toggleSwitchMenu();             // abre/fecha o menu de troca (tecla T)
+    // --- Ações do jogador ---
+    void chooseMove(int index);          // Golpe 0..3 do Pokémon em campo
+    bool requestSwitch(int slot);        // Troca para o slot 0..5 do time (true se começou)
+    void toggleSwitchMenu();             // Abre/fecha o menu de troca (tecla T)
 
-    // Efeito visual do golpe/troca em andamento, em dois passes (pratica 03):
-    // opacos junto com os Pokemon, translucidos depois deles.
+    // Efeito visual do golpe/troca em andamento, em dois passes (prática 03):
+    // opacos junto com os Pokémon, translúcidos depois deles.
     void drawOpaque() const;
     void drawTranslucent() const;
 
+    // Retorna true enquanto houver animação bloqueando a entrada do jogador
     bool isBusy() const {
         return state == BattleState::ExecutingAttack ||
             state == BattleState::Fainting ||
@@ -55,9 +65,10 @@ public:
     bool needsForcedSwitch() const { return state == BattleState::ForcedSwitch; }
     bool didPlayerWin() const { return !opponentTeam.hasAlive(); }
 
-    // Texto do que esta acontecendo ("Charizard usou Lanca-chamas!"); vazio se nao ha nada a dizer.
+    // Texto do que está acontecendo ("Charizard usou Lança-chamas!"); vazio se não há nada a dizer.
     const std::string& statusMessage() const { return message; }
 
+    // Reinicia ambos os times e restaura a batalha para o estado inicial
     void reset();
 
 private:
@@ -69,23 +80,24 @@ private:
     BattleState state{BattleState::ChoosingMove};
 
     int selectedMove{-1};
-    const MoveDef* currentMove{nullptr};   // definicao do golpe em andamento (MoveData.cpp)
+    const MoveDef* currentMove{nullptr};   // Definição do golpe em andamento (MoveData.cpp)
 
     // Controle temporal do ataque
     float attackTime{0.0f};
     float attackDuration{0.0f};
 
-    // Posicoes utilizadas na investida
+    // Posições utilizadas na interpolação da investida (Melee)
     Vec3 startPosition;
     Vec3 retreatPosition;
     Vec3 attackPosition;
 
-    // Controle do impacto
+    // Controle do impacto (garante que o dano seja aplicado uma única vez)
     bool impactTriggered{false};
 
+    // Interpola o movimento de recuo, avanço e retorno do atacante na investida
     void updateTackle(float t);
 
-    // Pontos de controle da curva de Bezier do projetil
+    // Pontos de controle da curva de Bézier cúbica do projétil (prática 06)
     Vec3 p0;
     Vec3 p1;
     Vec3 p2;
@@ -95,7 +107,7 @@ private:
     bool playerTurn{true};
     bool started{false};
 
-    // Troca de Pokemon
+    // Controle da animação de troca de Pokémon
     bool switchMenu{false};
     bool switchIsPlayer{true};
     SwitchReason switchReason{SwitchReason::Voluntary};
@@ -105,20 +117,20 @@ private:
 
     std::string message;
 
-    // Identifica o atacante e o alvo (Pokemon em campo de cada lado)
+    // Identifica o atacante e o alvo (Pokémon em campo de cada lado)
     Pokemon& attacker();
     Pokemon& target();
 
-    // Dados que o desenho do golpe precisa
+    // Monta o contexto de dados que o MoveVisuals precisa para desenhar o golpe
     MoveFxContext makeFxContext() const;
 
-    // Controle dos ataques
+    // Controle interno dos ataques e desmaios
     void startAttack(int index);
     void applyImpact();
     void enemyAttack();
     void updateFainting();
 
-    // Controle das trocas
+    // Controle interno das trocas
     void beginSwitch(bool isPlayer, int slot, SwitchReason reason);
     void updateSwitching(float dt);
     void finishSwitch();

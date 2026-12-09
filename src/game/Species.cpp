@@ -1,11 +1,8 @@
 /*
- * Species.cpp - AQUI SE DEFINEM OS POKÉMON.
+ * Species.cpp - Definição das espécies de Pokémon disponíveis na batalha.
  *
- * Para acrescentar um Pokémon, ponha o .glb em assets/models/team_N e escreva
- * uma linha na tabela abaixo. Os golpes são os ids de MoveData.cpp.
- *
- * A altura é a que o Pokémon terá na cena (todos os modelos são redimensionados
- * para ela, não importa a escala do arquivo). Ajuste a olho.
+ * Contém a tabela estática com os times 1 e 2, suas alturas normalizadas na arena
+ * (prática 02) e os conjuntos de 4 golpes referenciados por ID.
  */
 #include "game/Species.hpp"
 
@@ -18,6 +15,7 @@
 
 namespace {
 
+// Tabela mestre de espécies: cada linha define um Pokémon jogável
 const std::vector<Species> TABELA = {
     //  arquivo (.glb)       nome                 time  tipo 1          tipo 2          altura  hp   golpes (teclas 1 a 4)
     // ---- Time 1 ----
@@ -36,6 +34,7 @@ const std::vector<Species> TABELA = {
     {"tyranitar",         "Tyranitar",          2, Type::Rock,     Type::Dark,     2.3f, 100, {"rock_throw", "crunch", "earthquake", "dark_pulse"}},
 };
 
+// Converte uma string para letras minúsculas
 std::string toLower(std::string s) {
     std::transform(s.begin(), s.end(), s.begin(), [](unsigned char c) { return std::tolower(c); });
     return s;
@@ -70,6 +69,7 @@ std::string keyFromPath(const std::string& path) {
     return toLower(std::filesystem::path(path).stem().string());
 }
 
+// Verifica na inicialização se todos os golpes configurados existem no registro de MoveData
 bool validateGameData() {
     bool ok = true;
     for (const Species& s : TABELA) {

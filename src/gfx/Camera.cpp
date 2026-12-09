@@ -1,3 +1,11 @@
+/*
+ * Camera.cpp - Implementação da câmera orbital e do voo de abertura cinematográfico.
+ *
+ * Responsabilidades:
+ *   - atualizar viewport e frustum de perspectiva no redimensionamento da janela;
+ *   - calcular a posição orbital em coordenadas esféricas ao redor da arena;
+ *   - interpolar as curvas de Bézier do voo inicial com curva smoothstep.
+ */
 #include "gfx/Camera.hpp"
 
 #include <GL/glut.h>
@@ -7,20 +15,27 @@
 
 namespace {
 
-constexpr float INTRO_DURATION = 5.5f;   // duração do voo de abertura, em segundos
+// Duração total do voo cinematográfico de abertura, em segundos.
+constexpr float INTRO_DURATION = 5.5f;
 
 }  // namespace
+
+// -----------------------------------------------------------------------------
+// Projeção e posicionamento da câmera
+// -----------------------------------------------------------------------------
 
 void Camera::reshape(int w, int h) {
     if (h < 1) h = 1;
     glViewport(0, 0, w, h);
+
+    // Configura o volume de visualização em perspectiva (FOV 40°, planos near/far)
     glMatrixMode(GL_PROJECTION);
     glLoadIdentity();
     gluPerspective(40.0, static_cast<double>(w) / h, 0.1, 100.0);
     glMatrixMode(GL_MODELVIEW);
 }
 
-// Posição do olho em coordenadas esféricas ao redor do alvo (modo Free)
+// Calcula a posição do olho em coordenadas esféricas ao redor do alvo (modo Free)
 Vec3 Camera::orbitEye() const {
     float radPitch = pitch * 3.14159265f / 180.0f;
     float radYaw = yaw * 3.14159265f / 180.0f;
@@ -30,7 +45,7 @@ Vec3 Camera::orbitEye() const {
             target.z + distance * std::cos(radPitch) * std::cos(radYaw)};
 }
 
-// Progresso do voo com partida e chegada suaves (smoothstep): a câmera acelera e freia
+// Progresso normalizado do voo com aceleração e desaceleração suaves (smoothstep)
 float Camera::introProgress() const {
     float k = std::clamp(introTime / INTRO_DURATION, 0.0f, 1.0f);
     return k * k * (3.0f - 2.0f * k);
@@ -51,19 +66,21 @@ void Camera::apply() const {
     const Vec3 eye = eyePosition();
     const Vec3 look = lookAtPoint();
 
+    // Orienta a câmera com o eixo Y mundial apontando para cima
     gluLookAt(eye.x, eye.y, eye.z,
               look.x, look.y, look.z,
               0.0f, 1.0f, 0.0f);
 }
 
 // -----------------------------------------------------------------------------
-// Voo de abertura
+// Voo cinematográfico de abertura
 // -----------------------------------------------------------------------------
+
 void Camera::startIntro(const Vec3& playerPos, const Vec3& opponentPos) {
     const Vec3 middle = (playerPos + opponentPos) * 0.5f;
 
-    // Por onde o olho passa: visão ampla de cima, perto do oponente, perto do jogador
-    // e, por fim, a pose normal da batalha (a mesma do modo Free, então não há salto no fim)
+    // Pontos de controle da trajetória do olho: vista aérea -> oponente -> jogador
+    // -> pose orbital padrão (garante transição contínua para o modo Free)
     eyePath.build({
         middle + Vec3{0.0f, 13.0f, 17.0f},
         opponentPos + Vec3{3.5f, 2.6f, 5.5f},
@@ -71,7 +88,7 @@ void Camera::startIntro(const Vec3& playerPos, const Vec3& opponentPos) {
         orbitEye()
     });
 
-    // O que o olho observa: o centro da arena, o oponente, o jogador e o alvo da batalha
+    // Pontos de controle do foco: centro da arena -> oponente -> jogador -> alvo padrão
     targetPath.build({
         middle + Vec3{0.0f, 0.5f, 0.0f},
         opponentPos + Vec3{0.0f, 1.1f, 0.0f},
@@ -97,8 +114,9 @@ void Camera::update(float dt) {
 }
 
 // -----------------------------------------------------------------------------
-// Câmera orbital (só no modo Free)
+// Controle orbital interativo (ativo apenas no modo Free)
 // -----------------------------------------------------------------------------
+
 void Camera::rotate(float dYaw, float dPitch) {
     if (mode == CameraMode::Cinematic) return;
     yaw += dYaw;

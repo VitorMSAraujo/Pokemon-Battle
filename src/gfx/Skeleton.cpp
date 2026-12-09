@@ -1,3 +1,11 @@
+/*
+ * Skeleton.cpp - Implementação da amostragem de keyframes e cálculo de juntas.
+ *
+ * Responsabilidades:
+ *   - localizar keyframes vizinhos via busca binária (std::upper_bound);
+ *   - interpolar translação e escala linearmente (lerp) e rotações esfericamente (slerp);
+ *   - multiplicar a transformação mundial de cada junta pela inverse bind matrix.
+ */
 #include "gfx/Skeleton.hpp"
 
 #include <algorithm>
@@ -9,8 +17,9 @@
 #include "cgltf.h"
 
 // -----------------------------------------------------------------------------
-// AnimationChannel
+// AnimationChannel (interpolação de keyframes)
 // -----------------------------------------------------------------------------
+
 void AnimationChannel::sample(float t) const {
     if (times.empty() || !node) return;
     int numKeys = static_cast<int>(times.size());
@@ -19,8 +28,8 @@ void AnimationChannel::sample(float t) const {
     int i0 = 0, i1 = 0;
     float factor = 0.0f;
 
-    // Antes do primeiro / depois do último keyframe: usa o extremo.
-    // No meio: acha os dois keyframes vizinhos e o fator de interpolação.
+    // Fora do intervalo de keyframes, mantém o valor extremo; no intervalo,
+    // encontra os dois quadros adjacentes e calcula o fator normalizado [0, 1].
     if (numKeys == 1 || t <= times.front()) {
         i0 = i1 = 0;
     } else if (t >= times.back()) {
@@ -36,6 +45,7 @@ void AnimationChannel::sample(float t) const {
     const float* v1 = &values[i1 * comp];
 
     if (type == ChannelType::Rotation) {
+        // Interpolação esférica (SLERP) preserva velocidade angular constante
         Quat q0{v0[0], v0[1], v0[2], v0[3]};
         Quat q1{v1[0], v1[1], v1[2], v1[3]};
         Quat qr = slerp(q0, q1, factor);
@@ -56,8 +66,9 @@ void AnimationChannel::sample(float t) const {
 }
 
 // -----------------------------------------------------------------------------
-// Skeleton
+// Skeleton (gerenciamento de skins, faixas de animação e atualização)
 // -----------------------------------------------------------------------------
+
 void Skeleton::init(cgltf_data* gltf) {
     data = gltf;
     skins.clear();
@@ -135,6 +146,7 @@ bool Skeleton::selectAnimation(int idx) {
         cgltf_accessor_unpack_floats(ch.sampler->input, c.times.data(), count);
         cgltf_accessor_unpack_floats(ch.sampler->output, c.values.data(), count * comp);
 
+        // A duração total da animação corresponde ao maior timestamp entre todos os canais
         if (!c.times.empty() && c.times.back() > duration) {
             duration = c.times.back();
         }
@@ -155,12 +167,12 @@ const char* Skeleton::getCurrentAnimName() const {
 
 void Skeleton::update(float currentTime) {
     if (!data) return;
-    if (duration > 0.0f) currentTime = std::fmod(currentTime, duration);  // animação em loop
+    if (duration > 0.0f) currentTime = std::fmod(currentTime, duration);  // animação em loop contínuo
 
-    // 1. Aplica os keyframes interpolados nos nós do glTF
+    // 1. Atualiza as transformações locais de todos os nós animados
     for (const auto& channel : channels) channel.sample(currentTime);
 
-    // 2. Matriz final de cada junta = (transformação do nó no mundo) * (inverse bind)
+    // 2. Calcula a matriz final de cada junta: M_joint = M_world(joint) * M_inverseBind
     for (size_t i = 0; i < data->skins_count && i < skins.size(); ++i) {
         const auto& s = data->skins[i];
         for (int j = 0; j < skins[i].jointCount; ++j) {

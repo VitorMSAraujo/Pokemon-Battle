@@ -1,17 +1,19 @@
 /*
- * Transform.hpp - Posição, rotação e escala de um objeto no mundo (prática 02).
+ * Transform.hpp - Transformação espacial (posição, rotação e escala) no OpenGL.
  *
- * apply() empilha as três transformações na matriz atual do OpenGL.
- * Use sempre entre glPushMatrix() e glPopMatrix():
+ * Responsabilidades:
+ *   - agrupar translação, ângulos de Euler (em graus) e escala de um objeto 3D;
+ *   - empilhar as matrizes correspondentes na matriz atual do OpenGL via apply().
  *
+ * Uso recomendado (sempre isolado por glPushMatrix / glPopMatrix):
  *     glPushMatrix();
  *         transform.apply();
  *         desenhaObjeto();
  *     glPopMatrix();
  *
- * Atenção à ordem: o OpenGL multiplica as matrizes pela direita, então a última
- * chamada age primeiro nos vértices. O resultado é M = T * Ry * Rx * Rz * S:
- * o objeto é escalado, depois rotacionado e por fim levado para a posição.
+ * Ordem de composição: como o OpenGL pós-multiplica cada transformação à direita,
+ * a última chamada atua primeiro sobre os vértices, resultando na matriz composta
+ * M = T * Ry * Rx * Rz * S (escala -> rotação yaw/pitch/roll -> translação).
  */
 #pragma once
 
@@ -19,11 +21,13 @@
 
 #include "math/Math3D.hpp"
 
+// Encapsula os componentes TRS (Translation, Rotation, Scale) de uma entidade na cena.
 struct Transform {
     Vec3 position{0.0f, 0.0f, 0.0f};
-    Vec3 rotation{0.0f, 0.0f, 0.0f};   // graus: x = pitch, y = yaw, z = roll
+    Vec3 rotation{0.0f, 0.0f, 0.0f};   // ângulos em graus: x = pitch, y = yaw, z = roll
     Vec3 scale{1.0f, 1.0f, 1.0f};
 
+    // Aplica translação, rotações nos eixos Y-X-Z e escala na matriz ativa do OpenGL.
     void apply() const {
         glTranslatef(position.x, position.y, position.z);
         glRotatef(rotation.y, 0.0f, 1.0f, 0.0f);

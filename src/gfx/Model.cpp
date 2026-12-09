@@ -1,3 +1,12 @@
+/*
+ * Model.cpp - Implementação do carregamento glTF/GLB, skinning na CPU e renderização.
+ *
+ * Responsabilidades:
+ *   - decodificar texturas embutidas (PNG/JPEG) com stb_image e gerar mipmaps;
+ *   - desempacotar atributos de vértice (posição, normal, UV, juntas e pesos);
+ *   - deformar vértices e normais a cada quadro (Linear Blend Skinning na CPU);
+ *   - submeter vertex arrays ao OpenGL em passes opaco, silhueta e translúcido.
+ */
 #include "gfx/Model.hpp"
 
 #include <algorithm>
@@ -9,10 +18,14 @@
 #include "stb_image.h"
 
 namespace {
-// Transparência do efeito de fogo (e da parte "mask" dele)
+// Opacidade base do efeito de fogo e de sua camada auxiliar ("mask")
 constexpr float FOGO_ALFA = 0.85f;
 constexpr float MASCARA_ALFA = 0.25f;
 }
+
+// -----------------------------------------------------------------------------
+// Ciclo de vida e carregamento do arquivo glTF/GLB
+// -----------------------------------------------------------------------------
 
 Model::~Model() {
     if (!textureIDs.empty()) glDeleteTextures(static_cast<GLsizei>(textureIDs.size()), textureIDs.data());
@@ -29,7 +42,7 @@ bool Model::loadFile(const std::string& filename) {
     return true;
 }
 
-// Inicializa recursos OpenGL após o glutCreateWindow
+// Inicializa texturas e buffers de malha após a criação do contexto OpenGL
 void Model::initGLResources() {
     if (!data) return;
     loadTextures();
@@ -44,22 +57,26 @@ bool Model::selectAnimation(int idx) {
     return true;
 }
 
+// -----------------------------------------------------------------------------
+// Atualização da animação e skinning linear na CPU
+// -----------------------------------------------------------------------------
+
 void Model::update(float time) {
     if (!data) return;
     elapsed = time;
-    skeleton.update(time);   // keyframes -> matrizes das juntas
-    applySkinning();         // matrizes das juntas -> vértices
+    skeleton.update(time);   // interpola keyframes -> calcula matrizes das juntas
+    applySkinning();         // aplica matrizes das juntas -> deforma vértices
 }
 
-// Skinning na CPU: cada vértice é a soma ponderada (até 4 juntas) da sua
-// posição/normal original transformada pela matriz de cada junta.
+// Skinning na CPU: cada vértice resulta da soma ponderada (até 4 juntas) da sua
+// posição e normal originais transformadas pelas respectivas matrizes de junta.
 void Model::applySkinning() {
     const auto& skins = skeleton.getSkins();
 
     for (auto& prim : primitives) {
         if (prim.skinIndex < 0 || prim.skinIndex >= static_cast<int>(skins.size())) {
-            // Malha rígida (sem skin): acompanha a transformação do nó que a contém
-            // (que pode estar sendo animado), como manda a especificação do glTF.
+            // Malha rígida (sem skin): acompanha a matriz mundial do nó proprietário
+            // (que pode ser animado diretamente), conforme a especificação do glTF.
             Mat4 world;
             if (prim.node) cgltf_node_transform_world(prim.node, world.m);
             for (int v = 0; v < prim.numVertices; ++v) {
@@ -92,7 +109,11 @@ void Model::applySkinning() {
     }
 }
 
-// Passe 1: opacos, com luz e z-buffer normais
+// -----------------------------------------------------------------------------
+// Passes de renderização (opaco, translúcido e silhueta)
+// -----------------------------------------------------------------------------
+
+// Passe 1: primitivas opacas, com iluminação ativa e escrita normal no z-buffer
 void Model::drawOpaque() const {
     glEnableClientState(GL_VERTEX_ARRAY);
     glEnableClientState(GL_NORMAL_ARRAY);
@@ -111,7 +132,7 @@ void Model::drawOpaque() const {
     glDisable(GL_TEXTURE_2D);
 }
 
-// Passe 2: fogo, sem iluminação, blending aditivo e sem escrever no z-buffer
+// Passe 2: efeitos de fogo sem iluminação, com blending aditivo e z-buffer travado
 void Model::drawTranslucent() const {
     bool hasFire = std::any_of(primitives.begin(), primitives.end(),
                                [](const Primitive& p) { return p.isFire; });
@@ -146,6 +167,10 @@ void Model::drawTranslucent() const {
     glDisableClientState(GL_TEXTURE_COORD_ARRAY);
     glDisable(GL_TEXTURE_2D);
 }
+
+// -----------------------------------------------------------------------------
+// Utilitários de enquadramento e diagnóstico
+// -----------------------------------------------------------------------------
 
 bool Model::computeBounds(Vec3& outMin, Vec3& outMax) const {
     bool found = false;
@@ -183,7 +208,11 @@ void Model::printSummary(const std::string& label) const {
               << " | partes de fogo: " << fire << "\n";
 }
 
-// Cria uma textura OpenGL (com mipmaps) para cada material que tem imagem.
+// -----------------------------------------------------------------------------
+// Carregamento interno de texturas, malhas e submissão de primitivas
+// -----------------------------------------------------------------------------
+
+// Gera uma textura OpenGL 2D com mipmaps para cada material com base_color_texture
 void Model::loadTextures() {
     textureIDs.resize(data->materials_count, 0);
     for (size_t i = 0; i < data->materials_count; ++i) {
@@ -215,7 +244,7 @@ void Model::loadTextures() {
     }
 }
 
-// Lê o esqueleto e copia os dados de cada malha para vetores próprios.
+// Inicializa o esqueleto e extrai os buffers de vértices e índices de cada malha
 void Model::loadMeshes() {
     skeleton.init(data);
 
@@ -278,6 +307,7 @@ void Model::loadMeshes() {
     }
 }
 
+// Emite a chamada de desenho indexada ou sequencial para uma primitiva
 static void drawGeometry(const Primitive& prim) {
     glVertexPointer(3, GL_FLOAT, 0, prim.animatedPos.data());
     if (prim.numIndices > 0) {
@@ -302,7 +332,7 @@ void Model::drawPrimitive(const Primitive& prim) const {
         const auto& tv = data->materials[prim.materialIndex].pbr_metallic_roughness.base_color_texture;
         glBindTexture(GL_TEXTURE_2D, textureIDs[prim.materialIndex]);
 
-        // Transformação de textura do glTF (KHR_texture_transform)
+        // Aplica deslocamento e escala UV definidos pela extensão KHR_texture_transform
         glMatrixMode(GL_TEXTURE);
         glLoadIdentity();
         if (tv.has_transform) {

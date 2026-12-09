@@ -6,11 +6,12 @@
 
 namespace {
 
-// Duracao (em segundos) de cada fase da troca
-constexpr float SWITCH_OUT_TIME = 0.40f;   // o Pokemon encolhe e some
-constexpr float SWITCH_IN_TIME = 0.55f;    // o novo Pokemon cresce
-constexpr float MIN_SCALE = 0.02f;         // escala zero deixaria a matriz singular
+// Duração (em segundos) de cada fase da troca de Pokémon
+constexpr float SWITCH_OUT_TIME = 0.40f;   // O Pokémon em campo encolhe e some
+constexpr float SWITCH_IN_TIME = 0.55f;    // O novo Pokémon cresce até a escala normal
+constexpr float MIN_SCALE = 0.02f;         // Escala zero deixaria a matriz de transformação singular
 
+// Interpolação Hermite cúbica (Smoothstep) para suavizar a escala na troca
 float smooth(float x) {
     x = std::clamp(x, 0.0f, 1.0f);
     return x * x * (3.0f - 2.0f * x);
@@ -23,7 +24,7 @@ Battle::Battle(Team& playerTeam, Team& opponentTeam)
 }
 
 // -----------------------------------------------------------------------------
-// Acoes do jogador
+// Ações do jogador
 // -----------------------------------------------------------------------------
 void Battle::chooseMove(int index) {
 
@@ -46,7 +47,7 @@ bool Battle::requestSwitch(int slot) {
 
     if (!forced && !voluntary) return false;
 
-    // Slot inexistente, desmaiado ou que ja esta em campo
+    // Slot inexistente, desmaiado ou que já está em campo
     if (!playerTeam.canSwitchTo(slot)) return false;
 
     beginSwitch(true, slot,
@@ -66,16 +67,16 @@ void Battle::toggleSwitchMenu() {
 }
 
 // -----------------------------------------------------------------------------
-// Atualizacao
+// Atualização por quadro (chamada por Application::onIdle)
 // -----------------------------------------------------------------------------
 void Battle::update(float dt) {
-    // Atualiza a animacao de desmaio
+    // Atualiza a animação de desmaio
     if (state == BattleState::Fainting) {
         updateFainting();
         return;
     }
 
-    // Atualiza a troca de Pokemon
+    // Atualiza a troca de Pokémon
     if (state == BattleState::Switching) {
         updateSwitching(dt);
         return;
@@ -98,7 +99,7 @@ void Battle::update(float dt) {
     );
 
     // Executa o golpe selecionado, conforme o tipo definido em MoveData.cpp:
-    // investida move o atacante; os demais (projetil, raio, onda) apenas
+    // investida move o atacante; os demais (projétil, raio, onda) apenas
     // aguardam o instante do impacto, e o desenho acompanha o tempo (t).
     if (currentMove && currentMove->kind == MoveKind::Melee) {
         updateTackle(t);
@@ -107,7 +108,7 @@ void Battle::update(float dt) {
         applyImpact();
     }
 
-    // Aguarda o termino do ataque e da reacao ao dano
+    // Aguarda o término do ataque e da reação ao dano
     if (t >= 1.0f &&
         !atk.isPlayingOnce() &&
         !def.isPlayingOnce()) {
@@ -135,7 +136,7 @@ void Battle::update(float dt) {
 
         def.state = PokemonState::Idle;
 
-        // Se o jogador atacou, passa para o oponente
+        // Se o jogador atacou, passa o turno para o oponente
         if (playerTurn) {
 
             enemyAttack();
@@ -155,15 +156,16 @@ void Battle::update(float dt) {
     }
 }
 
+// Interpolação linear por trechos (recuo -> avanço -> retorno) para golpes corpo a corpo
 void Battle::updateTackle(float t) {
 
     Pokemon& atk = attacker();
 
-    // Momento do impacto (fracao do golpe) vem da definicao do golpe
+    // Momento do impacto (fração do golpe) vem da definição do golpe
     const float impactAt = currentMove ? currentMove->impactAt : 0.55f;
     const float retreatEnd = impactAt * 0.36f;
 
-    // Recuar
+    // Fase 1: Recuar para tomar impulso
     if (t < retreatEnd) {
 
         atk.transform.position = lerp(
@@ -174,7 +176,7 @@ void Battle::updateTackle(float t) {
 
     }
 
-    // Avancar
+    // Fase 2: Avançar até o oponente
     else if (t < impactAt) {
 
         atk.transform.position = lerp(
@@ -185,7 +187,7 @@ void Battle::updateTackle(float t) {
 
     }
 
-    // Retornar
+    // Fase 3: Retornar à posição original na arena
     else {
 
         atk.transform.position = lerp(
@@ -196,14 +198,14 @@ void Battle::updateTackle(float t) {
 
     }
 
-    // Momento do impacto
+    // Dispara o dano e a animação de impacto no momento exato
     if (t >= impactAt) {
         applyImpact();
     }
 }
 
 // -----------------------------------------------------------------------------
-// Desenho dos efeitos
+// Desenho dos efeitos visuais em dois passes (prática 03)
 // -----------------------------------------------------------------------------
 MoveFxContext Battle::makeFxContext() const {
 
@@ -224,6 +226,7 @@ MoveFxContext Battle::makeFxContext() const {
     return ctx;
 }
 
+// Passe 1: partes opacas dos golpes (núcleo do projétil, pedras do terremoto - prática 03)
 void Battle::drawOpaque() const {
 
     if (state != BattleState::ExecutingAttack || !currentMove) return;
@@ -231,6 +234,7 @@ void Battle::drawOpaque() const {
     MoveVisuals::drawOpaque(makeFxContext());
 }
 
+// Passe 2: partes translúcidas (auras, rastros, raios, anéis e clarão de troca - prática 03)
 void Battle::drawTranslucent() const {
 
     if (state == BattleState::ExecutingAttack && currentMove) {
@@ -238,7 +242,7 @@ void Battle::drawTranslucent() const {
         return;
     }
 
-    // Clarao da troca: encolhe ao sair (vermelho) e expande ao entrar (azul)
+    // Clarão da troca: encolhe ao sair (vermelho) e expande ao entrar (azul)
     if (state == BattleState::Switching) {
 
         const Team& team = switchIsPlayer ? playerTeam : opponentTeam;
@@ -265,7 +269,7 @@ Pokemon& Battle::target() {
 }
 
 // -----------------------------------------------------------------------------
-// Ataques
+// Ataques e montagem da trajetória em curva de Bézier (prática 06)
 // -----------------------------------------------------------------------------
 void Battle::startAttack(int index) {
 
@@ -276,10 +280,10 @@ void Battle::startAttack(int index) {
     started = true;
     switchMenu = false;
 
-    // Definicao do golpe (animacao, tempos e aparencia vem de MoveData.cpp)
+    // Definição do golpe (animação, tempos e aparência vêm de MoveData.cpp)
     currentMove = atk.moves[index].def;
 
-    // Seleciona a animacao do atacante
+    // Seleciona a animação do atacante no modelo .glb
     const std::string animation = currentMove
         ? currentMove->animation
         : (index == 0 ? "Attack 1" : "Attack 2");
@@ -301,7 +305,7 @@ void Battle::startAttack(int index) {
 
     impactTriggered = false;
 
-    // Posicoes da investida
+    // Posições da investida (Melee)
     startPosition = atk.transform.position;
 
     Vec3 direction = def.transform.position - startPosition;
@@ -309,7 +313,7 @@ void Battle::startAttack(int index) {
     retreatPosition = startPosition - direction * 0.1f;
     attackPosition = startPosition + direction * 0.65f;
 
-    // Curva de Bezier do projetil (altura do arco vem do golpe)
+    // Define os 4 pontos de controle da curva de Bézier cúbica do projétil (prática 06)
     p0 = startPosition + direction * 0.18f;
     p0.y += 1.2f;
 
@@ -336,7 +340,7 @@ void Battle::startAttack(int index) {
 
 void Battle::applyImpact() {
 
-    // Impede aplicar dano varias vezes
+    // Impede aplicar dano várias vezes no mesmo golpe
     if (impactTriggered) return;
 
     impactTriggered = true;
@@ -370,7 +374,7 @@ void Battle::enemyAttack() {
         return;
     }
 
-    // Gerador de numeros aleatorios
+    // Gerador de números aleatórios (Mersenne Twister) para escolha do golpe da IA
     static std::mt19937 rng(std::random_device{}());
 
     std::uniform_int_distribution<int> distribution(
@@ -394,7 +398,7 @@ void Battle::updateFainting() {
 
     Pokemon& def = target();
 
-    // Aguarda a animacao de desmaio terminar
+    // Aguarda a animação de desmaio terminar
     if (def.isPlayingOnce()) {
         return;
     }
@@ -404,7 +408,7 @@ void Battle::updateFainting() {
     const bool defenderIsPlayer = !playerTurn;
     Team& defTeam = defenderIsPlayer ? playerTeam : opponentTeam;
 
-    // Acabaram os Pokemon de um lado: fim da batalha
+    // Acabaram os Pokémon de um lado: fim da batalha
     if (!defTeam.hasAlive()) {
 
         state = BattleState::Finished;
@@ -431,13 +435,13 @@ void Battle::updateFainting() {
     }
     else {
 
-        // O oponente envia o proximo Pokemon vivo da lista
+        // O oponente envia o próximo Pokémon vivo da lista
         beginSwitch(false, opponentTeam.nextAlive(), SwitchReason::AfterFaint);
     }
 }
 
 // -----------------------------------------------------------------------------
-// Troca de Pokemon
+// Troca de Pokémon (animação de escala - prática 02)
 // -----------------------------------------------------------------------------
 void Battle::beginSwitch(bool isPlayer, int slot, SwitchReason reason) {
 
@@ -453,13 +457,13 @@ void Battle::beginSwitch(bool isPlayer, int slot, SwitchReason reason) {
     switchSwapped = false;
 
     if (reason == SwitchReason::Voluntary) {
-        // O Pokemon em campo e chamado de volta antes de o novo entrar
+        // O Pokémon em campo é chamado de volta antes de o novo entrar
         switchTime = 0.0f;
         message = team.active().name + ", volte!";
         std::cout << "\n" << team.active().name << ", volte!\n";
     }
     else {
-        // O Pokemon anterior desmaiou: nao ha saida, o novo entra direto
+        // O Pokémon anterior desmaiou: não há saída, o novo entra direto
         switchTime = SWITCH_OUT_TIME;
     }
 }
@@ -470,7 +474,7 @@ void Battle::updateSwitching(float dt) {
 
     switchTime += dt;
 
-    // Fase 1: o Pokemon em campo encolhe e some
+    // Fase 1: o Pokémon em campo encolhe via transformação de escala (prática 02)
     if (!switchSwapped) {
 
         if (switchReason == SwitchReason::Voluntary) {
@@ -498,7 +502,7 @@ void Battle::updateSwitching(float dt) {
         std::cout << "\n" << message << "\n";
     }
 
-    // Fase 2: o novo Pokemon cresce ate o tamanho normal
+    // Fase 2: o novo Pokémon cresce até o tamanho normal
     Pokemon& incoming = team.active();
     float k = smooth((switchTime - SWITCH_OUT_TIME) / SWITCH_IN_TIME);
     float s = std::max(MIN_SCALE, k);
@@ -514,13 +518,13 @@ void Battle::finishSwitch() {
 
     message.clear();
 
-    // Trocar por escolha gasta o turno: agora o oponente ataca o Pokemon que entrou
+    // Trocar por escolha gasta o turno: agora o oponente ataca o Pokémon que entrou
     if (switchReason == SwitchReason::Voluntary && switchIsPlayer) {
         enemyAttack();
         return;
     }
 
-    // Depois de um desmaio, o novo turno comeca com o jogador escolhendo
+    // Depois de um desmaio, o novo turno começa com o jogador escolhendo
     playerTurn = true;
     state = BattleState::ChoosingMove;
 
@@ -533,11 +537,11 @@ void Battle::finishSwitch() {
 // -----------------------------------------------------------------------------
 void Battle::reset() {
 
-    // Recupera a vida e os estados de todos os Pokemon dos dois times
+    // Recupera a vida e os estados de todos os Pokémon dos dois times
     playerTeam.resetAll();
     opponentTeam.resetAll();
 
-    // Reinicia as variaveis da batalha
+    // Reinicia as variáveis da batalha
     state = BattleState::ChoosingMove;
 
     playerTurn = true;

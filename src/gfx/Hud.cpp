@@ -1,3 +1,12 @@
+/*
+ * Hud.cpp - Implementação da interface 2D ortográfica da batalha Pokémon.
+ *
+ * Responsabilidades:
+ *   - isolar e restaurar completamente os estados e matrizes OpenGL (glPushAttrib);
+ *   - desenhar painéis chanfrados, barras de HP com gradiente e Pokébolas vetoriais;
+ *   - converter strings UTF-8 para Latin-1 para compatibilidade com fontes bitmap GLUT;
+ *   - compor as placas superiores de status, a caixa de diálogo e o console de ações.
+ */
 #include "gfx/Hud.hpp"
 
 #include <GL/glut.h>
@@ -16,7 +25,7 @@ struct Color {
     float r, g, b, a;
 };
 
-// Paleta inspirada nos jogos modernos de Pokémon (Stadium / Champions / S&V)
+// Paleta visual inspirada nos títulos modernos de Pokémon (Stadium / Champions / S&V)
 constexpr Color COL_PANEL_TOP    = {0.10f, 0.13f, 0.23f, 0.93f};
 constexpr Color COL_PANEL_BOT    = {0.06f, 0.08f, 0.15f, 0.93f};
 constexpr Color COL_SUBPANEL     = {0.07f, 0.09f, 0.17f, 0.90f};
@@ -40,7 +49,11 @@ void setColor(const Color& c) {
     glColor4f(c.r, c.g, c.b, c.a);
 }
 
-// Converte string UTF-8 para Latin-1 (ISO-8859-1), que e a codificacao das fontes bitmap do GLUT
+// -----------------------------------------------------------------------------
+// Utilitários de tipografia bitmap (UTF-8 -> Latin-1, alinhamento e quebra de linha)
+// -----------------------------------------------------------------------------
+
+// Converte string UTF-8 para Latin-1 (ISO-8859-1), codificação esperada pelas fontes GLUT
 std::vector<unsigned char> toLatin1(const std::string& s) {
     std::vector<unsigned char> out;
     out.reserve(s.size());
@@ -99,11 +112,12 @@ void drawTextCentered(float centerX, float y, const std::string& value,
     drawText(centerX - w * 0.5f, y, value, font, color, shadow);
 }
 
+// Trunca o texto com reticências caso ultrapasse maxWidth pixels
 std::string fitText(void* font, const std::string& value, float maxWidth) {
     if (textWidth(font, value) <= maxWidth) return value;
     std::string trimmed = value;
     while (trimmed.size() > 3 && textWidth(font, trimmed + "...") > maxWidth) {
-        // Evita cortar no meio de um caractere UTF-8 multibyte
+        // Evita cortar no meio de uma sequência UTF-8 multibyte
         trimmed.pop_back();
         while (!trimmed.empty() && (static_cast<unsigned char>(trimmed.back()) & 0xC0) == 0x80) {
             trimmed.pop_back();
@@ -112,6 +126,7 @@ std::string fitText(void* font, const std::string& value, float maxWidth) {
     return trimmed + "...";
 }
 
+// Quebra um texto em múltiplas linhas respeitando a largura máxima maxWidth
 std::vector<std::string> wrapText(void* font, const std::string& value, float maxWidth) {
     std::vector<std::string> lines;
     std::string current;
@@ -135,7 +150,11 @@ std::vector<std::string> wrapText(void* font, const std::string& value, float ma
     return lines;
 }
 
-// Retangulo simples com gradiente vertical
+// -----------------------------------------------------------------------------
+// Primitivas vetoriais 2D (retângulos, painéis chanfrados, discos e Pokébolas)
+// -----------------------------------------------------------------------------
+
+// Retângulo com gradiente vertical entre bottomCol e topCol
 void drawRect(float x, float y, float w, float h,
               const Color& bottomCol, const Color& topCol) {
     glBegin(GL_QUADS);
@@ -164,7 +183,7 @@ void drawRectOutline(float x, float y, float w, float h,
     glEnd();
 }
 
-// Poligono chanfrado (cantos cortados a 45 graus - visual caracteristico de Pokémon)
+// Emite vértices de um polígono retangular com cantos chanfrados a 45 graus
 void emitChamferVertices(float x, float y, float w, float h,
                          float cutBL, float cutBR, float cutTR, float cutTL) {
     glVertex2f(x + cutBL, y);
@@ -181,13 +200,13 @@ void drawChamferPanel(float x, float y, float w, float h,
                       float cutBL, float cutBR, float cutTR, float cutTL,
                       const Color& bottomCol, const Color& topCol,
                       const Color& borderCol, float borderWidth = 1.5f) {
-    // Sombra suave atras do painel
+    // Sombra projetada deslocada atrás do painel
     glBegin(GL_POLYGON);
         setColor(COL_SHADOW);
         emitChamferVertices(x + 3.0f, y - 4.0f, w, h, cutBL, cutBR, cutTR, cutTL);
     glEnd();
 
-    // Preenchimento com degrade vertical sutil
+    // Preenchimento interno com degradê vertical sutil
     glBegin(GL_POLYGON);
         setColor(bottomCol);
         glVertex2f(x + cutBL, y);
@@ -202,7 +221,7 @@ void drawChamferPanel(float x, float y, float w, float h,
         if (cutBL > 0.0f) glVertex2f(x, y + cutBL);
     glEnd();
 
-    // Borda externa nitida
+    // Contorno externo nítido
     if (borderWidth > 0.0f && borderCol.a > 0.0f) {
         glLineWidth(borderWidth);
         setColor(borderCol);
@@ -249,10 +268,10 @@ void drawCircleOutline(float cx, float cy, float radius,
     glEnd();
 }
 
-// Desenha uma Pokebola 2D usando primitivas OpenGL
-// - present=false: slot vazio (circulo vazado discreto)
-// - fainted=true:  pokebola escura/apagada (Pokémon desmaiado)
-// - active=true:   halo dourado indicando o Pokémon em campo
+// Desenha um ícone vetorial de Pokébola 2D:
+//   - present=false : slot vazio (círculo translúcido discreto)
+//   - fainted=true  : Pokébola escurecida (Pokémon desmaiado)
+//   - active=true   : halo externo indicando o Pokémon atualmente em campo
 void drawPokeball(float cx, float cy, float radius,
                   bool present, bool fainted, bool active,
                   const Color& activeGlow = COL_GOLD) {
@@ -262,12 +281,12 @@ void drawPokeball(float cx, float cy, float radius,
         return;
     }
 
-    // Halo externo quando o Pokémon esta atualmente em campo
+    // Halo externo quando o Pokémon está ativo na arena
     if (active && !fainted) {
         drawCircleOutline(cx, cy, radius + 2.6f, activeGlow, 2.0f, 28);
     }
 
-    // Paleta viva vs escura (desmaiado)
+    // Paleta saturada vs. dessaturada (desmaiado)
     Color topCol  = fainted ? Color{0.21f, 0.23f, 0.28f, 0.92f} : Color{0.93f, 0.20f, 0.24f, 1.00f};
     Color botCol  = fainted ? Color{0.13f, 0.15f, 0.19f, 0.92f} : Color{0.94f, 0.96f, 0.99f, 1.00f};
     Color bandCol = fainted ? Color{0.07f, 0.08f, 0.11f, 0.95f} : Color{0.10f, 0.11f, 0.16f, 1.00f};
@@ -290,7 +309,7 @@ void drawPokeball(float cx, float cy, float radius,
     drawCircleOutline(cx, cy, radius, outline, 1.4f, 24);
 }
 
-// Marca d'agua discreta de Pokebola para compor a caixa de dialogo
+// Marca d'água sutil de Pokébola no fundo da caixa de diálogo
 void drawPokeballWatermark(float cx, float cy, float radius) {
     Color wm = {1.0f, 1.0f, 1.0f, 0.075f};
     drawCircleOutline(cx, cy, radius, wm, 2.2f, 32);
@@ -305,7 +324,11 @@ void drawPokeballWatermark(float cx, float cy, float radius) {
     glEnd();
 }
 
-// Cor por tipo de golpe (facil de expandir conforme mais golpes entrarem)
+// -----------------------------------------------------------------------------
+// Cores temáticas por tipo elemental e barras de HP
+// -----------------------------------------------------------------------------
+
+// Mapeia o nome do tipo do golpe (em inglês ou português) para sua cor característica
 Color moveTypeColor(const std::string& rawType) {
     std::string t = rawType;
     std::transform(t.begin(), t.end(), t.begin(),
@@ -328,9 +351,10 @@ Color moveTypeColor(const std::string& rawType) {
     if (t == "poison" || t == "venenoso")                   return {0.64f, 0.25f, 0.79f, 1.0f};
     if (t == "fairy" || t == "fada")                        return {0.93f, 0.57f, 0.93f, 1.0f};
     if (t == "bug" || t == "inseto")                        return {0.65f, 0.73f, 0.12f, 1.0f};
-    return {0.66f, 0.70f, 0.78f, 1.0f}; // Normal / padrao
+    return {0.66f, 0.70f, 0.78f, 1.0f}; // Normal / padrão
 }
 
+// Seleciona verde (>50%), amarelo (>20%) ou vermelho (<=20%) conforme a fração de HP
 void hpBarColors(float ratio, Color& mainCol, Color& hiCol) {
     if (ratio > 0.50f) {
         mainCol = {0.14f, 0.82f, 0.34f, 1.0f};
@@ -376,7 +400,11 @@ void drawGlossyHpBar(float x, float y, float w, float h, float ratio, bool showB
     }
 }
 
-// Placa superior de vida + bandeja de Pokebolas (espelhada para jogador / oponente)
+// -----------------------------------------------------------------------------
+// Componentes principais da HUD (placas de status, diálogo e painéis de ação)
+// -----------------------------------------------------------------------------
+
+// Placa superior de vida + bandeja de Pokébolas (layout espelhado entre jogador e oponente)
 void drawPokemonPlate(
     const Pokemon& pokemon,
     const std::array<HudTeamSlot, HudState::TEAM_SIZE>& team,
@@ -430,10 +458,10 @@ void drawPokemonPlate(
                      GLUT_BITMAP_HELVETICA_12,
                      fainted ? COL_TEXT : Color{0.92f, 0.96f, 1.0f, 1.0f}, false);
 
-    // Linha 2: Barra de vida classica com selo "HP" dourado
+    // Linha 2: Barra de vida clássica com selo "HP" dourado
     drawGlossyHpBar(innerX, y + 29.0f, innerW, 18.0f, ratio, true);
 
-    // Linha 3: Status + valor numerico do HP
+    // Linha 3: Status atual + valor numérico do HP
     std::string hpStr = std::to_string(pokemon.hp) + " / " + std::to_string(pokemon.hpMax);
     drawText(innerX, y + 9.0f,
              fainted ? "Desmaiado" : "Em campo",
@@ -442,7 +470,7 @@ void drawPokemonPlate(
     drawTextRight(innerX + innerW, y + 9.0f, hpStr,
                   GLUT_BITMAP_9_BY_15, COL_TEXT, true);
 
-    // Bandeja acoplada logo abaixo com as Pokebolas do time
+    // Bandeja acoplada logo abaixo com as Pokébolas do time
     constexpr float trayH = 26.0f;
     const float trayW = std::min(width - 14.0f, 224.0f);
     const float trayX = isPlayer ? x : (x + width - trayW);
@@ -493,7 +521,7 @@ void drawPokemonPlate(
     }
 }
 
-// Painel inferior esquerdo: caixa de dialogo / estado do turno
+// Painel inferior esquerdo: caixa de diálogo e status do turno
 void drawDialogueBox(
     float x, float y, float w, float h,
     const std::string& badgeText,
@@ -508,7 +536,7 @@ void drawDialogueBox(
     drawRect(x, y, 6.0f, h, badgeColor);
     drawPokeballWatermark(x + w - 42.0f, y + 40.0f, 28.0f);
 
-    // Selo superior indicando o estado do turno
+    // Selo superior indicando a fase atual do turno
     float pillW = static_cast<float>(textWidth(GLUT_BITMAP_HELVETICA_12, badgeText)) + 18.0f;
     float pillX = x + 16.0f;
     float pillY = y + h - 29.0f;
@@ -518,7 +546,7 @@ void drawDialogueBox(
     drawText(pillX + 9.0f, pillY + 5.0f, badgeText,
              GLUT_BITMAP_HELVETICA_12, COL_TEXT, false);
 
-    // Mensagem principal com quebra automatica de linha
+    // Mensagem principal com quebra automática de linha
     auto lines = wrapText(GLUT_BITMAP_HELVETICA_18, message, w - 34.0f);
     float textY = y + h - 60.0f;
     for (size_t i = 0; i < lines.size() && i < 2; ++i) {
@@ -526,14 +554,14 @@ void drawDialogueBox(
                  lines[i], GLUT_BITMAP_HELVETICA_18, COL_TEXT, true);
     }
 
-    // Linha divisoria fina + atalhos no rodape
+    // Linha divisória sutil + atalhos de teclado no rodapé
     drawRect(x + 16.0f, y + 30.0f, w - 32.0f, 1.0f, {1.0f, 1.0f, 1.0f, 0.14f});
     drawText(x + 16.0f, y + 11.0f,
              fitText(GLUT_BITMAP_HELVETICA_12, hintText, w - 32.0f),
              GLUT_BITMAP_HELVETICA_12, COL_TEXT_MUTED, false);
 }
 
-// Modo 1 do painel direito: Grade 2x2 de golpes + Botao [T] Trocar Pokémon
+// Modo 1 do painel direito: grade 2x2 de golpes + botão [T] Trocar Pokémon
 void drawMovesPanel(
     float x, float y, float w, float h,
     const Pokemon& player,
@@ -548,7 +576,7 @@ void drawMovesPanel(
     const float innerX = x + padX;
     const float innerW = w - padX * 2.0f;
 
-    // Botao inferior dedicado para Troca de Pokémon
+    // Botão inferior dedicado para troca de Pokémon
     constexpr float switchH = 31.0f;
     const float switchY = y + 10.0f;
 
@@ -579,7 +607,7 @@ void drawMovesPanel(
                   benchLabel, GLUT_BITMAP_HELVETICA_12,
                   canSwitch ? Color{0.76f, 0.98f, 0.90f, 1.0f} : COL_TEXT_MUTED, false);
 
-    // Grade 2x2 de golpes acima do botao de troca (espaco pronto para ate 4 golpes)
+    // Grade 2x2 de golpes acima do botão de troca (até 4 movimentos)
     const float gridBottom = switchY + switchH + 9.0f;
     const float gridTop    = y + h - 11.0f;
     const float gridH      = gridTop - gridBottom;
@@ -617,7 +645,7 @@ void drawMovesPanel(
         drawRectOutline(cx, cy, cellW, cellH, edge, 1.2f);
         drawRect(cx, cy, 5.0f, cellH, typeCol);
 
-        // Badge da tecla [1]..[4]
+        // Etiqueta da tecla [1]..[4]
         float keyX = cx + 11.0f;
         float keyY = cy + cellH - 22.0f;
         drawRect(keyX, keyY, 22.0f, 16.0f,
@@ -633,7 +661,7 @@ void drawMovesPanel(
         drawText(keyX + 28.0f, keyY + 2.5f, moveTitle,
                  GLUT_BITMAP_9_BY_15, canAct ? COL_TEXT : COL_TEXT_MUTED, true);
 
-        // Linha inferior do card: Tipo + Dano
+        // Linha inferior do cartão: Tipo + Dano base
         std::string typeLabel = move.type.empty() ? "NORMAL" : move.type;
         std::transform(typeLabel.begin(), typeLabel.end(), typeLabel.begin(),
                        [](unsigned char c) { return static_cast<char>(std::toupper(c)); });
@@ -676,7 +704,7 @@ void drawSwitchPanel(
                       "[T] Voltar", GLUT_BITMAP_HELVETICA_12, COL_TEXT_MUTED, false);
     }
 
-    // Grade de 3 colunas; as linhas dependem do tamanho do time (3 Pokémon = 1 linha, 6 = 2 linhas)
+    // Grade de 3 colunas; o número de linhas adapta-se ao tamanho do time
     constexpr int cols     = 3;
     constexpr int rows     = (HudState::TEAM_SIZE + cols - 1) / cols;
     const float areaTop    = y + h - 28.0f;
@@ -686,7 +714,7 @@ void drawSwitchPanel(
     const float cellW      = (innerW - gap * (cols - 1)) / cols;
     const float cellH      = std::min((areaH - gap * (rows - 1)) / rows, 72.0f);
     const float blockH     = rows * cellH + (rows - 1) * gap;
-    const float gridTop    = areaTop - (areaH - blockH) * 0.5f;   // centraliza a grade na área
+    const float gridTop    = areaTop - (areaH - blockH) * 0.5f;   // centraliza verticalmente a grade
 
     for (int i = 0; i < HudState::TEAM_SIZE; ++i) {
         int col = i % cols;
@@ -713,7 +741,7 @@ void drawSwitchPanel(
         drawRect(cx, cy, cellW, cellH, bg);
         drawRectOutline(cx, cy, cellW, cellH, border, borderW);
 
-        // Mini Pokebola do slot (escura se desmaiado)
+        // Mini Pokébola do slot (apagada se desmaiado)
         drawPokeball(cx + 15.0f, cy + cellH - 17.0f, 7.2f,
                      slot.present, slot.fainted, slot.active && !slot.fainted, COL_PLAYER_ACC);
 
@@ -749,7 +777,7 @@ void drawSwitchPanel(
     }
 }
 
-// Cria um HudState padrao caso a chamada antiga de 4 argumentos seja usada
+// Cria um HudState padrão caso a sobrecarga simplificada de 4 argumentos seja utilizada
 HudState makeDefaultState(const Pokemon& player, const Pokemon& opponent) {
     HudState st;
 
@@ -778,6 +806,10 @@ HudState makeDefaultState(const Pokemon& player, const Pokemon& opponent) {
 
 }  // namespace
 
+// -----------------------------------------------------------------------------
+// Pontos de entrada públicos da HUD
+// -----------------------------------------------------------------------------
+
 void Hud::draw(
     const Pokemon& player,
     const Pokemon& opponent,
@@ -800,7 +832,7 @@ void Hud::draw(
 
     if (width < 320 || height < 240) return;
 
-    // Salva todos os estados alterados pela HUD (incluindo blend e largura de linha)
+    // Preserva todos os atributos OpenGL modificados pela HUD (blending, linhas, profundidade)
     glPushAttrib(GL_ENABLE_BIT |
                  GL_CURRENT_BIT |
                  GL_COLOR_BUFFER_BIT |
@@ -822,7 +854,7 @@ void Hud::draw(
     glDepthMask(GL_FALSE);
     glPolygonMode(GL_FRONT_AND_BACK, GL_FILL);
 
-    // Projecao ortografica em coordenadas de tela (origem no canto inferior esquerdo)
+    // Projeção ortográfica em pixels (origem no canto inferior esquerdo da janela)
     glMatrixMode(GL_PROJECTION);
     glPushMatrix();
     glLoadIdentity();
@@ -833,7 +865,7 @@ void Hud::draw(
     glLoadIdentity();
 
     // -------------------------------------------------------------------------
-    // 1. Placas superiores de HP + Pokebolas de cada lado
+    // 1. Placas superiores de HP + bandeja de Pokébolas de cada treinador
     // -------------------------------------------------------------------------
     const float marginX = 20.0f;
     const float topY = static_cast<float>(height) - 98.0f;
@@ -845,7 +877,7 @@ void Hud::draw(
                      static_cast<float>(width) - marginX - panelW, topY, panelW, false);
 
     // -------------------------------------------------------------------------
-    // 2. Mensagem e estado do turno
+    // 2. Definição do selo, texto narrativo e dicas conforme o estado da batalha
     // -------------------------------------------------------------------------
     std::string badgeText;
     Color badgeColor = COL_PLAYER_ACC;
@@ -904,7 +936,7 @@ void Hud::draw(
     }
 
     // -------------------------------------------------------------------------
-    // 3. Console inferior: Caixa de dialogo (esquerda) + Escolhas (direita)
+    // 3. Console inferior: caixa de diálogo (esquerda) + ações/troca (direita)
     // -------------------------------------------------------------------------
     const float consoleW = std::min(960.0f, static_cast<float>(width) - 32.0f);
     const float consoleH = 154.0f;
@@ -933,7 +965,7 @@ void Hud::draw(
                         state.highlightedSlot);
     }
 
-    // Restaura matrizes e estados do OpenGL
+    // Restaura matrizes e atributos do OpenGL para não interferir na cena 3D
     glPopMatrix();
 
     glMatrixMode(GL_PROJECTION);

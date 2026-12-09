@@ -1,16 +1,15 @@
 /*
- * MoveData.hpp - DEFINIÇÃO DOS GOLPES (um lugar só).
+ * MoveData.hpp - Definição centralizada (data-driven) dos golpes do jogo.
  *
- * Cada golpe é um MoveDef: regras (nome, tipo, dano), a animação que o atacante
- * toca e a aparência do efeito (cor, tamanho, trajetória). Os golpes são
- * cadastrados em MoveData.cpp, uma linha por golpe, e os Pokémon apontam para
- * eles pelo id (veja Species.cpp).
+ * Cada golpe é descrito por um MoveDef: regras (nome, tipo, dano), animação
+ * executada pelo modelo .glb e parâmetros do efeito visual (cor, brilho,
+ * tamanho, trajetória em curva de Bézier - prática 06).
  *
- * Tipos de golpe (MoveKind) - cada um tem um desenho pronto em fx/MoveVisuals.cpp:
+ * Categorias de efeito (MoveKind), implementadas em fx/MoveVisuals.cpp:
  *   Melee      o atacante avança até o alvo e volta (investida); clarão no impacto
- *   Projectile esfera que sai do atacante e viaja em curva de Bézier até o alvo
- *   Bolt       raio em zigue-zague que cai do céu sobre o alvo
- *   Shockwave  anéis de choque que se expandem pelo chão até o alvo
+ *   Projectile esfera de energia que viaja em curva de Bézier cúbica até o alvo (prática 06)
+ *   Bolt       raio procedural em zigue-zague que cai do céu sobre o alvo
+ *   Shockwave  anéis de choque (toroides) pelo chão + pedras arremessadas (prática 02)
  */
 #pragma once
 
@@ -19,36 +18,41 @@
 
 #include "game/Type.hpp"
 
+// Cor RGB normalizada no intervalo [0.0, 1.0]
 struct Rgb {
     float r, g, b;
 };
 
+// Categoria visual e comportamental do golpe
 enum class MoveKind { Melee, Projectile, Bolt, Shockwave };
 
 struct MoveDef {
     // --- Regras ---
-    std::string id;                 // chave usada em Species.cpp (ex.: "shadow_ball")
-    std::string name;               // nome mostrado na HUD
+    std::string id;                 // Chave usada em Species.cpp (ex.: "shadow_ball")
+    std::string name;               // Nome mostrado na HUD
     Type type{Type::Normal};
     int baseDamage{20};
     MoveKind kind{MoveKind::Melee};
 
     // --- Animação do atacante ---
-    std::string animation{"Attack 1"};   // nome da animação no .glb ("Attack 1" ou "Attack 2")
-    float minDuration{0.0f};             // duração mínima do golpe, em segundos
+    std::string animation{"Attack 1"};   // Nome da animação no .glb ("Attack 1" ou "Attack 2")
+    float minDuration{0.0f};             // Duração mínima do golpe, em segundos
 
-    // --- Linha do tempo (fração da duração do golpe, de 0 a 1) ---
-    float launchAt{0.20f};   // quando o efeito sai / começa a viajar
-    float impactAt{0.55f};   // quando o dano é aplicado
+    // --- Linha do tempo (fração normalizada da duração do golpe, de 0.0 a 1.0) ---
+    float launchAt{0.20f};   // Instante em que o efeito sai / começa a viajar
+    float impactAt{0.55f};   // Instante exato em que o dano é aplicado ao alvo
 
-    // --- Aparência ---
-    Rgb color{1.0f, 1.0f, 1.0f};   // cor principal (núcleo da esfera, clarão)
-    Rgb glow{1.0f, 1.0f, 1.0f};    // cor do brilho em volta
-    float size{0.30f};             // raio da esfera / tamanho do clarão / abertura do raio
-    float arc{1.5f};               // altura extra da trajetória em curva
-    bool grows{false};             // a esfera cresce durante a carga
-    bool trail{false};             // deixa rastro enquanto voa
+    // --- Aparência e trajetória ---
+    Rgb color{1.0f, 1.0f, 1.0f};   // Cor principal (núcleo da esfera, clarão, corpo do raio)
+    Rgb glow{1.0f, 1.0f, 1.0f};    // Cor da aura luminosa externa (blend aditivo - prática 03)
+    float size{0.30f};             // Raio da esfera / tamanho do clarão / abertura do raio
+    float arc{1.5f};               // Altura extra dos pontos de controle P1 e P2 na curva de Bézier (prática 06)
+    bool grows{false};             // Se true, a esfera cresce gradualmente durante a carga
+    bool trail{false};             // Se true, desenha rastro de esferas ao longo da curva de Bézier
 };
 
-const MoveDef* findMove(const std::string& id);   // nullptr se não existir
+// Busca a definição de um golpe pelo identificador (retorna nullptr se não existir)
+const MoveDef* findMove(const std::string& id);
+
+// Retorna a lista completa de todos os golpes cadastrados
 const std::vector<MoveDef>& allMoves();

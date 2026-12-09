@@ -1,5 +1,6 @@
 #include "game/Type.hpp"
 
+// Mapeia cada enumerador de tipo elemental para sua representação textual na HUD
 const char* typeName(Type type) {
     switch (type) {
         case Type::Normal:   return "Normal";

@@ -1,8 +1,16 @@
+/*
+ * Bezier.hpp - Avaliação analítica de curvas paramétricas de Bézier cúbicas.
+ *
+ * Responsabilidades:
+ *   - calcular pontos ao longo de um segmento de Bézier cúbico definido por quatro
+ *     pontos de controle (p0, p1, p2, p3) através dos polinômios de Bernstein
+ *     para o parâmetro normalizado t em [0, 1].
+ */
 #pragma once
 
 #include "math/Math3D.hpp"
 
-// Calcula um ponto de uma curva de Bezier cubica
+// Avalia B(t) = (1-t)^3*p0 + 3*(1-t)^2*t*p1 + 3*(1-t)*t^2*p2 + t^3*p3.
 inline Vec3 bezier(
     const Vec3& p0,
     const Vec3& p1,

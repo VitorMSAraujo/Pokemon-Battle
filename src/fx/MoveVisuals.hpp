@@ -1,37 +1,38 @@
 /*
- * MoveVisuals.hpp - Desenho do efeito visual de cada tipo de golpe.
+ * MoveVisuals.hpp - Desenho procedural do efeito visual de cada tipo de golpe.
  *
- * É AQUI que a "modelagem" dos golpes vive: uma função de desenho por MoveKind
- * (Melee, Projectile, Bolt, Shockwave), guiada pelos parâmetros do MoveDef
- * (cor, tamanho, trajetória...). Para mudar a aparência de UM golpe, mexa nos
- * parâmetros dele em MoveData.cpp; para criar um tipo de efeito novo, acrescente
- * um MoveKind e as funções correspondentes em MoveVisuals.cpp.
+ * Centraliza a renderização por categoria de ataque (MoveKind: Melee, Projectile,
+ * Bolt, Shockwave), guiada pelos parâmetros definidos em MoveData.cpp (cor,
+ * tamanho, trajetória, brilho).
  *
- * O desenho é feito em dois passes (prática 03), chamados pela Application via Battle:
- *   drawOpaque()       partes sólidas (núcleo da esfera, pedras)
- *   drawTranslucent()  brilhos, rastros, raios e anéis (blend aditivo, sem escrever no z-buffer)
+ * O desenho ocorre em dois passes (prática 03), chamados pela Application via Battle:
+ *   drawOpaque()       partes sólidas (núcleo da esfera de energia, pedras)
+ *   drawTranslucent()  brilhos, rastros, raios e anéis (blend aditivo, sem escrever no Z-Buffer)
  */
 #pragma once
 
 #include "game/MoveData.hpp"
 #include "math/Math3D.hpp"
 
-// Tudo o que o desenho precisa saber sobre o golpe em andamento.
+// Contexto com todos os dados necessários para desenhar o golpe no quadro atual
 struct MoveFxContext {
-    const MoveDef* def{nullptr};
-    float t{0.0f};      // progresso do golpe, de 0 a 1
-    float time{0.0f};   // segundos desde o início do golpe (para pulsar e piscar)
-    Vec3 origin;        // posição do atacante (no chão)
-    Vec3 target;        // posição do alvo (no chão)
-    Vec3 p0, p1, p2, p3;   // curva de Bézier do projétil (p0 = saída, p3 = alvo)
+    const MoveDef* def{nullptr}; // Definição do golpe (cor, brilho, tamanho e tempos)
+    float t{0.0f};               // Progresso normalizado do golpe, de 0.0 a 1.0
+    float time{0.0f};            // Tempo decorrido em segundos desde o início (para pulsar e piscar)
+    Vec3 origin;                 // Posição do atacante (no chão)
+    Vec3 target;                 // Posição do alvo (no chão)
+    Vec3 p0, p1, p2, p3;         // Pontos de controle da curva de Bézier cúbica do projétil (prática 06)
 };
 
 namespace MoveVisuals {
 
+// Passe 1: renderiza geometrias sólidas dos golpes (prática 03)
 void drawOpaque(const MoveFxContext& ctx);
+
+// Passe 2: renderiza auras, rastros, raios e ondas com blend aditivo (prática 03)
 void drawTranslucent(const MoveFxContext& ctx);
 
-// Clarão da troca de Pokémon (saída e entrada). progress vai de 0 a 1.
+// Clarão esférico exibido na saída e entrada durante a troca de Pokémon (progress de 0 a 1)
 void drawSwitchFlash(const Vec3& center, float progress, const Rgb& color);
 
-}  // namespace MoveVisuals
+}

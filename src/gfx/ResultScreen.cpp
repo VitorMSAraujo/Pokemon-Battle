@@ -1,3 +1,13 @@
+/*
+ * ResultScreen.cpp - Implementação da tela final 3D de Vitória ou Derrota.
+ *
+ * Responsabilidades:
+ *   - carregar o arquivo .glb do treinador e amostrar 48 poses da animação para
+ *     determinar a caixa envolvente máxima (evitando cortes durante movimentos);
+ *   - isolar completamente matrizes e atributos do OpenGL (glPushAttrib / glPushClientAttrib);
+ *   - compor três camadas em sequência: gradiente de fundo, modelo 3D iluminado
+ *     em projeção ortográfica e faixas informativas de interface.
+ */
 #include "gfx/ResultScreen.hpp"
 
 #include <GL/glut.h>
@@ -8,7 +18,11 @@
 
 namespace {
 
-// Desenha um texto centralizado na tela
+// -----------------------------------------------------------------------------
+// Utilitários locais de desenho 2D
+// -----------------------------------------------------------------------------
+
+// Desenha uma linha de texto bitmap centralizada horizontalmente na janela
 void centeredText(int width, float y, const std::string& text,
                   void* font, float r, float g, float b) {
 
@@ -28,7 +42,7 @@ void centeredText(int width, float y, const std::string& text,
         glutBitmapCharacter(font, c);
 }
 
-// Configura a projecao ortografica para a interface
+// Configura projeção ortográfica em coordenadas de pixels para elementos 2D
 void pixelProjection(int width, int height) {
 
     glMatrixMode(GL_PROJECTION);
@@ -40,7 +54,7 @@ void pixelProjection(int width, int height) {
     glLoadIdentity();
 }
 
-// Desenha um retangulo
+// Desenha um quadrilátero preenchido definido por suas bordas
 void rect(float left, float bottom, float right, float top) {
 
     glBegin(GL_QUADS);
@@ -55,11 +69,14 @@ void rect(float left, float bottom, float right, float top) {
 
 } // namespace
 
+// -----------------------------------------------------------------------------
+// Carregamento e enquadramento do modelo do treinador
+// -----------------------------------------------------------------------------
 
-// Carrega o professor de acordo com o resultado
+// Carrega o modelo 3D do professor correspondente ao desfecho da batalha
 void ResultScreen::show(bool playerWon) {
 
-    // Evita carregar o modelo novamente a cada quadro
+    // Evita recarregar o modelo caso a tela já esteja exibindo o mesmo resultado
     if (active && won == playerWon) return;
 
     reset();
@@ -67,7 +84,7 @@ void ResultScreen::show(bool playerWon) {
     active = true;
     won = playerWon;
 
-    // Seleciona o modelo correspondente
+    // Seleciona o arquivo .glb e o nome da animação conforme vitória ou derrota
     const char* path = won
         ? "assets/models/trainers/davi_dancing.glb"
         : "assets/models/trainers/davi_defeated.glb";
@@ -88,7 +105,7 @@ void ResultScreen::show(bool playerWon) {
 
     model->initGLResources();
 
-    // Seleciona a animacao
+    // Seleciona a animação correspondente (ou a primeira disponível como fallback)
     int idx = model->findAnimationByName(animation);
 
     if (idx < 0) idx = 0;
@@ -97,7 +114,7 @@ void ResultScreen::show(bool playerWon) {
         std::cerr << "Tela final: modelo sem animacao valida.\n";
     }
 
-    // Calcula o enquadramento considerando varias poses
+    // Amostra 48 instantes do ciclo para obter a caixa envolvente máxima da animação
     Vec3 low{}, high{};
 
     bool found = false;
@@ -137,7 +154,7 @@ void ResultScreen::show(bool playerWon) {
         extent = high - low;
     }
 
-    // Reinicia a animacao
+    // Reposiciona a animação no quadro inicial
     model->update(0.0f);
 
     model->printSummary("Professor Davi");
@@ -145,8 +162,11 @@ void ResultScreen::show(bool playerWon) {
     trainer = std::move(model);
 }
 
+// -----------------------------------------------------------------------------
+// Atualização temporal e renderização em camadas
+// -----------------------------------------------------------------------------
 
-// Atualiza a animacao do professor
+// Avança a animação esquelética do professor
 void ResultScreen::update(float dt) {
 
     if (!active || !trainer) return;
@@ -157,7 +177,7 @@ void ResultScreen::update(float dt) {
 }
 
 
-// Renderiza a tela final
+// Renderiza a tela final completa (fundo + modelo 3D + faixas de texto)
 void ResultScreen::draw(const Lighting& lighting) const {
 
     const int width = std::max(
@@ -171,11 +191,10 @@ void ResultScreen::draw(const Lighting& lighting) const {
     const float aspect =
         static_cast<float>(width) / height;
 
-    // Salva os estados do OpenGL
+    // Preserva todos os estados e pilhas de matrizes do OpenGL da cena principal
     glPushAttrib(GL_ALL_ATTRIB_BITS);
     glPushClientAttrib(GL_CLIENT_VERTEX_ARRAY_BIT);
 
-    // Salva as matrizes
     glMatrixMode(GL_PROJECTION);
     glPushMatrix();
 
@@ -204,9 +223,9 @@ void ResultScreen::draw(const Lighting& lighting) const {
             GL_DEPTH_BUFFER_BIT);
 
 
-    // ========================================
-    // 1. FUNDO DA TELA
-    // ========================================
+    // =========================================================================
+    // 1. FUNDO GRADIENTE 2D
+    // =========================================================================
 
     pixelProjection(width, height);
 
@@ -222,7 +241,7 @@ void ResultScreen::draw(const Lighting& lighting) const {
 
     glShadeModel(GL_SMOOTH);
 
-    // Fundo com gradiente de cores
+    // Gradiente vertical temático (verde-esmeralda na vitória, carmim na derrota)
     glBegin(GL_QUADS);
 
         glColor3f(0.025f, 0.035f, 0.07f);
@@ -242,13 +261,13 @@ void ResultScreen::draw(const Lighting& lighting) const {
     glEnd();
 
 
-    // ========================================
-    // 2. PROFESSOR DAVI EM 3D
-    // ========================================
+    // =========================================================================
+    // 2. MODELO 3D DO PROFESSOR DAVI
+    // =========================================================================
 
     if (trainer) {
 
-        // Projecao independente da arena
+        // Projeção ortográfica independente da câmera orbital da arena
         glMatrixMode(GL_PROJECTION);
         glLoadIdentity();
 
@@ -261,14 +280,14 @@ void ResultScreen::draw(const Lighting& lighting) const {
         glMatrixMode(GL_MODELVIEW);
         glLoadIdentity();
 
-        // Camera fixa
+        // Câmera frontal fixa apontando para a origem
         gluLookAt(
             0, 0, 8,
             0, 0, 0,
             0, 1, 0
         );
 
-        // Configuracoes de visibilidade
+        // Configurações de profundidade, normais e sombreamento bifacial
         glEnable(GL_DEPTH_TEST);
         glDepthFunc(GL_LESS);
         glDepthMask(GL_TRUE);
@@ -287,7 +306,7 @@ void ResultScreen::draw(const Lighting& lighting) const {
             GL_TRUE
         );
 
-        // Desativa as luzes adicionais da arena
+        // Desliga as luzes auxiliares da arena (holofote e luzes roxas do piso)
         GLint maxLights = 0;
 
         glGetIntegerv(GL_MAX_LIGHTS, &maxLights);
@@ -296,14 +315,14 @@ void ResultScreen::draw(const Lighting& lighting) const {
             glDisable(GL_LIGHT0 + i);
         }
 
-        // Utiliza as luzes principais
+        // Mantém apenas a luz principal e a contraluz
         glEnable(GL_LIGHTING);
         glEnable(GL_LIGHT0);
         glEnable(GL_LIGHT1);
 
         lighting.apply();
 
-        // Configuracao do material
+        // Configuração de material neutro para não distorcer as texturas do modelo
         const GLfloat white[] = {
             1, 1, 1, 1
         };
@@ -340,7 +359,7 @@ void ResultScreen::draw(const Lighting& lighting) const {
             16.0f
         );
 
-        // Calcula a escala para caber na tela
+        // Calcula fator de escala uniforme para ajustar o modelo à área útil da tela
         float scale = std::min(
             1.28f / std::max(extent.y, 0.01f),
             1.68f * aspect / std::max(extent.x, 0.01f)
@@ -351,7 +370,7 @@ void ResultScreen::draw(const Lighting& lighting) const {
             5.0f / std::max(extent.z, 0.01f)
         );
 
-        // Renderiza o personagem
+        // Centraliza o personagem na origem e executa os passes opaco e translúcido
         glPushMatrix();
 
             glScalef(scale, scale, scale);
@@ -369,9 +388,9 @@ void ResultScreen::draw(const Lighting& lighting) const {
     }
 
 
-    // ========================================
-    // 3. INTERFACE DA TELA FINAL
-    // ========================================
+    // =========================================================================
+    // 3. INTERFACE 2D E MENSAGENS DE ENCERRAMENTO
+    // =========================================================================
 
     pixelProjection(width, height);
 
@@ -383,14 +402,14 @@ void ResultScreen::draw(const Lighting& lighting) const {
 
     glDepthMask(GL_FALSE);
 
-    // Paineis superior e inferior
+    // Faixas escuras superior e inferior para contraste tipográfico
     glColor3f(0.025f, 0.035f, 0.065f);
 
     rect(0, height * 0.82f, width, height);
 
     rect(0, 0, width, height * 0.15f);
 
-    // Cor das bordas
+    // Filetes horizontais coloridos delimitando as faixas
     if (won) {
         glColor3f(0.25f, 0.95f, 0.60f);
     } else {
@@ -411,7 +430,7 @@ void ResultScreen::draw(const Lighting& lighting) const {
         height * 0.15f + 3
     );
 
-    // Titulo do resultado
+    // Título principal do desfecho
     centeredText(
         width,
         height * 0.92f,
@@ -422,7 +441,7 @@ void ResultScreen::draw(const Lighting& lighting) const {
         won ? 0.60f : 0.42f
     );
 
-    // Mensagem de acordo com o resultado
+    // Subtítulo motivacional conforme o resultado
     centeredText(
         width,
         height * 0.085f,
@@ -433,7 +452,7 @@ void ResultScreen::draw(const Lighting& lighting) const {
         1, 1, 1
     );
 
-    // Controles
+    // Dica de atalhos de teclado no rodapé
     centeredText(
         width,
         height * 0.025f,
@@ -442,7 +461,7 @@ void ResultScreen::draw(const Lighting& lighting) const {
         0.75f, 0.8f, 0.88f
     );
 
-    // Restaura as matrizes
+    // Restaura as matrizes e os atributos OpenGL anteriores
     glMatrixMode(GL_TEXTURE);
     glPopMatrix();
 
@@ -452,13 +471,12 @@ void ResultScreen::draw(const Lighting& lighting) const {
     glMatrixMode(GL_PROJECTION);
     glPopMatrix();
 
-    // Restaura os estados do OpenGL
     glPopClientAttrib();
     glPopAttrib();
 }
 
 
-// Reinicia a tela final
+// Reinicia o estado da tela final e libera o modelo carregado
 void ResultScreen::reset() {
 
     trainer.reset();

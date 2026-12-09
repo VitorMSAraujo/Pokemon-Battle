@@ -1,16 +1,17 @@
 /*
  * Type.hpp - Tipos elementais dos Pokémon e dos golpes.
  *
- * typeName() devolve o nome em português que aparece na HUD (e que a HUD usa
- * para escolher a cor do golpe). Os nomes saem sem acento de propósito: a HUD
- * escreve o tipo em maiúsculas byte a byte, e acento ficaria minúsculo.
+ * Define a enumeração dos 18 tipos elementais e a função typeName(), que
+ * converte cada tipo para seu nome em português sem acentuação (necessário
+ * para a conversão em maiúsculas byte a byte realizada pela HUD).
  */
 #pragma once
 
 enum class Type {
     Normal, Fire, Water, Electric, Grass, Ice, Fighting, Poison, Ground,
     Flying, Psychic, Bug, Rock, Ghost, Dragon, Dark, Steel, Fairy,
-    None   // "sem segundo tipo"
+    None   // Indica ausência de segundo tipo elemental
 };
 
+// Retorna o nome do tipo em português (sem acentos) para exibição e cor na HUD
 const char* typeName(Type type);

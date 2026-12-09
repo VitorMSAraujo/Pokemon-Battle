@@ -1,12 +1,18 @@
 /*
- * BezierPath.hpp - Caminho suave por vários pontos, feito de segmentos de Bézier cúbica (prática 06).
+ * BezierPath.hpp - Trajetória suave composta por segmentos de Bézier cúbicos emendados.
  *
- * Dados N pontos de passagem (waypoints), o caminho é formado por N-1 curvas de Bézier cúbicas
- * emendadas: o último ponto de controle de um segmento é o primeiro do seguinte (P4 = P1 do próximo).
- * Os dois pontos de controle internos de cada segmento são escolhidos pela tangente de Catmull-Rom
- * (diferença entre os vizinhos), então a direção também é contínua na emenda: o caminho não "quebra".
+ * Responsabilidades:
+ *   - construir uma spline C1 contínua a partir de uma sequência de N pontos de passagem
+ *     (waypoints), gerando N-1 segmentos cúbicos conectados;
+ *   - estimar tangentes nos pontos internos pelo método de Catmull-Rom (diferença
+ *     centrada entre vizinhos) e converter a formulação de Hermite em pontos de
+ *     controle de Bézier (dividindo as tangentes por 3);
+ *   - avaliar a posição ao longo de toda a trajetória para um parâmetro global s in [0, 1].
  *
- * Uso:   BezierPath path;  path.build({A, B, C, D});  Vec3 p = path.evaluate(s);   // s de 0 a 1
+ * Exemplo de uso:
+ *     BezierPath path;
+ *     path.build({A, B, C, D});
+ *     Vec3 p = path.evaluate(s);   // s = 0 no início, s = 1 no fim
  */
 #pragma once
 
@@ -20,13 +26,14 @@
 
 class BezierPath {
 public:
-    // Calcula os segmentos a partir dos pontos de passagem (precisa de pelo menos 2).
+    // Constrói os segmentos cúbicos a partir de uma lista de waypoints (mínimo de 2 pontos).
     void build(const std::vector<Vec3>& waypoints) {
         segments.clear();
         const int n = static_cast<int>(waypoints.size());
         if (n < 2) return;
 
-        // Tangente em cada ponto: média entre o vizinho anterior e o seguinte (nas pontas, a diferença simples)
+        // Calcula o vetor tangente em cada waypoint: diferença simples nas extremidades
+        // e média centrada (Catmull-Rom) nos pontos intermediários para continuidade C1.
         std::vector<Vec3> tangent(n);
         for (int i = 0; i < n; ++i) {
             if (i == 0)            tangent[i] = waypoints[1] - waypoints[0];
@@ -34,8 +41,8 @@ public:
             else                   tangent[i] = (waypoints[i + 1] - waypoints[i - 1]) * 0.5f;
         }
 
-        // Cada trecho vira uma Bézier cúbica: P0 e P3 são os pontos de passagem,
-        // P1 e P2 saem das tangentes (Hermite -> Bézier divide a tangente por 3)
+        // Converte cada trecho [i, i+1] para a base de Bézier cúbica:
+        // P0 e P3 coincidem com os waypoints; P1 e P2 deslocam-se por tangent / 3.
         for (int i = 0; i + 1 < n; ++i) {
             segments.push_back({
                 waypoints[i],
@@ -46,7 +53,7 @@ public:
         }
     }
 
-    // Ponto do caminho: s = 0 é o começo e s = 1 é o fim (os segmentos dividem o intervalo igualmente).
+    // Avalia o ponto da trajetória para s in [0, 1] (cada segmento ocupa uma fração 1/N).
     Vec3 evaluate(float s) const {
         if (segments.empty()) return {};
         s = std::clamp(s, 0.0f, 1.0f);
@@ -59,6 +66,7 @@ public:
         return bezier(seg[0], seg[1], seg[2], seg[3], t);
     }
 
+    // Retorna a quantidade de curvas de Bézier cúbicas que compõem o caminho.
     int segmentCount() const { return static_cast<int>(segments.size()); }
 
 private:

@@ -10,10 +10,10 @@
 
 namespace {
 
-// Altura usada por Pokémon que não estão na tabela de Species.cpp
+// Altura padrão (em unidades de mundo) usada por Pokémon fora da tabela Species.cpp
 constexpr float ALTURA_PADRAO = 2.0f;
 
-// "hisuian_samurott.glb" -> "Hisuian Samurott"
+// Converte o nome do arquivo ("hisuian_samurott.glb") em nome legível ("Hisuian Samurott")
 std::string nomeBonito(const std::string& path) {
     std::string nome = std::filesystem::path(path).stem().string();
     bool maiuscula = true;
@@ -31,10 +31,13 @@ std::string nomeBonito(const std::string& path) {
 
 }  // namespace
 
+// -----------------------------------------------------------------------------
+// Carregamento do modelo .glb, texturas (prática 05) e normalização de escala (prática 02)
+// -----------------------------------------------------------------------------
 bool Pokemon::load(const std::string& path) {
     auto novo = std::make_unique<Model>();
     if (!novo->loadFile(path)) return false;
-    novo->initGLResources();
+    novo->initGLResources(); // Cria as texturas 2D na GPU (prática 05)
 
     // Dados do Pokémon vêm da tabela de Species.cpp (pelo nome do arquivo)
     const Species* especie = findSpecies(keyFromPath(path));
@@ -46,7 +49,7 @@ bool Pokemon::load(const std::string& path) {
     std::cout << "\nCarregando " << nomeNovo << " (" << path << ")\n";
     novo->printSummary(nomeNovo);
 
-    // Animação inicial: "idle" se existir; senão a primeira
+    // Animação inicial: "idle" se existir; senão a primeira disponível
     int idx = novo->findAnimationByName("idle");
     if (idx < 0) idx = 0;
     if (!novo->selectAnimation(idx)) {
@@ -54,7 +57,7 @@ bool Pokemon::load(const std::string& path) {
     }
     novo->update(0.0f);
 
-    // Normaliza o tamanho: altura própria de cada espécie e pés em y = 0
+    // Normaliza o tamanho pela bounding box: altura própria de cada espécie e pés em y = 0 (prática 02)
     Vec3 mn, mx;
     float novaEscala = 1.0f;
     Vec3 novoPivot{0.0f, 0.0f, 0.0f};
@@ -120,7 +123,7 @@ void Pokemon::update(float dt) {
 
     animTime += dt;
 
-    // Retorna ao repouso quando uma animacao nao repetitiva termina
+    // Retorna ao repouso quando uma animação não repetitiva (ataque, dano) termina
     if (!animationLoop && animTime >= model->getDuration()) {
         animationLoop = true;
 
@@ -132,13 +135,14 @@ void Pokemon::update(float dt) {
     model->update(animTime);
 }
 
-// Posiciona o modelo: transform do mundo, depois normalização de escala e pivô.
-// (o OpenGL aplica as chamadas de baixo para cima nos vértices: primeiro o pivô.)
+// Posiciona o modelo na arena: transform do mundo, depois normalização de escala e pivô (prática 02).
+// (O OpenGL aplica as transformações em ordem inversa aos vértices: primeiro centraliza o pivô.)
 void Pokemon::applyPlacement() const {
     transform.apply();
     glScalef(baseScale, baseScale, baseScale);
     glTranslatef(-pivot.x, -pivot.y, -pivot.z);
 }
+
 bool Pokemon::playAnimation(const std::string& animation, bool loop) {
     if (!model) return false;
 
@@ -168,6 +172,7 @@ void Pokemon::resetBattleState() {
     playIdle();
 }
 
+// Desenha a silhueta preta usada na projeção de sombra planar no piso (prática 02 e 03)
 void Pokemon::drawShadow() const {
     if (!model || state == PokemonState::Fainted) return;
     glPushMatrix();
@@ -176,6 +181,7 @@ void Pokemon::drawShadow() const {
     glPopMatrix();
 }
 
+// Passe 1: desenha as malhas sólidas/opacas do modelo isolando a matriz (prática 02 e 03)
 void Pokemon::drawOpaque() const {
     if (!model || state == PokemonState::Fainted) return;
     glPushMatrix();
@@ -184,6 +190,7 @@ void Pokemon::drawOpaque() const {
     glPopMatrix();
 }
 
+// Passe 2: desenha eventuais malhas translúcidas do modelo (prática 03)
 void Pokemon::drawTranslucent() const {
     if (!model || state == PokemonState::Fainted) return;
     glPushMatrix();

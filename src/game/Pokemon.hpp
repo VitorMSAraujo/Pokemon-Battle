@@ -1,13 +1,11 @@
 /*
- * Pokemon.hpp - Um Pokémon em campo: Model + Transform + dados de batalha.
+ * Pokemon.hpp - Representa um Pokémon em batalha: Model 3D + Transform + atributos.
  *
- * - O Model (.glb) é carregado e ajustado automaticamente: cada Pokémon recebe a
- *   altura definida em Species.cpp, com os pés em y = 0, não importa a escala do arquivo.
- * - Nome, tipos, vida e golpes vêm da tabela de Species.cpp (e os golpes de MoveData.cpp).
- * - O Transform diz onde o Pokémon está na arena e para onde olha.
- * - Os campos de batalha (hp, moves, state) são o CONTRATO com a Battle (Fase 2).
- *
- * Desenho em dois passes (opacos / translúcidos), chamados pela Application.
+ * - Carrega a malha e animações esqueletais (.glb) e normaliza automaticamente a
+ *   escala e o pivô para que os pés toquem o chão em y = 0 (prática 02).
+ * - Associa os dados de combate (nome, tipos, HP e golpes) a partir de Species.cpp.
+ * - Desenha o modelo em dois passes (opacos e translúcidos - prática 03) além da
+ *   silhueta para sombra planar projetada no piso.
  */
 #pragma once
 
@@ -21,29 +19,35 @@
 #include "math/Math3D.hpp"
 #include "math/Transform.hpp"
 
+// Estados possíveis de um Pokémon durante a batalha
 enum class PokemonState { Idle, Attacking, Hit, Fainted };
 
 class Pokemon {
 public:
-    // Carrega um .glb. Se falhar, o Pokémon anterior (se houver) continua valendo.
+    // Carrega um .glb, cria recursos na GPU e preenche os dados de batalha
     bool load(const std::string& path);
+
+    // Libera a malha e texturas do modelo na GPU
     void unload() { model.reset(); }
     bool isLoaded() const { return model != nullptr; }
 
+    // Avança a animação esquelética em dt segundos
     void update(float dt);
+
+    // Renderização em dois passes + silhueta de sombra (prática 02 e 03)
     void drawOpaque() const;
     void drawShadow() const;
     void drawTranslucent() const;
 
-    // --- Animações ---
-    void selectAnimation(int idx);   // dá a volta nos limites (-1 vai para a última)
+    // --- Controle de animações esqueletais ---
+    void selectAnimation(int idx);   // Dá a volta nos limites (-1 vai para a última)
     void restartAnimation();
     int animationCount() const;
     int animationIndex() const;
     const char* animationName() const;
     bool playAnimation(const std::string& animation, bool loop = true);
-    void playIdle();   // animacao de repouso ("Battle Idle" ou "Idle")
-    void resetBattleState();   // vida cheia, em pe e na escala normal (nova batalha)
+    void playIdle();               // Toca a animação de repouso ("Battle Idle" ou "Idle")
+    void resetBattleState();       // Restaura HP cheio, estado Idle e escala normal (nova batalha)
     bool isPlayingOnce() const {
         return !animationLoop;
     }
@@ -51,10 +55,10 @@ public:
         return model ? model->getDuration() : 0.0f;
     }
 
-    // --- Posição e orientação no mundo ---
+    // --- Posição, rotação e escala no espaço do mundo (prática 02) ---
     Transform transform;
 
-    // --- Dados de batalha (contrato com a Battle) ---
+    // --- Dados de batalha ---
     std::string name;
     Type type1{Type::Normal};
     Type type2{Type::None};
@@ -64,12 +68,13 @@ public:
     std::vector<Move> moves;
 
 private:
+    // Aplica as transformações de mundo, normalização de escala e pivô na pilha OpenGL (prática 02)
     void applyPlacement() const;
 
     std::unique_ptr<Model> model;
     float animTime{0.0f};
     bool animationLoop{true};
-    float baseScale{1.0f};              // escala que normaliza a altura do modelo
-    Vec3 pivot{0.0f, 0.0f, 0.0f};       // centro (x, z) e base (y) do modelo original
+    float baseScale{1.0f};              // Escala calculada para normalizar a altura do modelo
+    Vec3 pivot{0.0f, 0.0f, 0.0f};       // Centro (x, z) e base (y) da bounding box original
     
 };

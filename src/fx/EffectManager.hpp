@@ -1,8 +1,8 @@
 /*
- * EffectManager.hpp - CONTRATO do gerenciador de efeitos (Fase 4, Integrante B).
+ * EffectManager.hpp - Contrato do gerenciador de efeitos visuais ativos.
  *
- * Guarda os efeitos ativos, atualiza todos e desenha em dois passes.
- * Implementação (EffectManager.cpp) na Fase 4.
+ * Armazena os efeitos em andamento, atualiza todos a cada quadro e coordena
+ * a renderização em dois passes (opacos primeiro, translúcidos depois) (prática 03).
  */
 #pragma once
 
@@ -13,13 +13,13 @@
 
 class EffectManager {
 public:
-    void add(std::unique_ptr<Effect> effect);
-    void update(float dt);          // atualiza e remove os que terminaram
-    void drawOpaque() const;        // passe 1
-    void drawTranslucent() const;   // passe 2 (ordenado do mais distante ao mais próximo)
-    bool busy() const;              // há algum efeito em andamento?
-    bool pollImpact();              // true se algum efeito atingiu o impacto neste quadro
+    void add(std::unique_ptr<Effect> effect); // Adiciona um novo efeito à lista ativa
+    void update(float dt);                    // Atualiza e remove os efeitos que já terminaram
+    void drawOpaque() const;                  // Passe 1: desenha todos os componentes opacos (prática 03)
+    void drawTranslucent() const;             // Passe 2: desenha todos os componentes translúcidos (prática 03)
+    bool busy() const;                        // Retorna true se houver algum efeito em andamento
+    bool pollImpact();                        // Retorna true se algum efeito atingiu o impacto neste quadro
 
 private:
-    std::vector<std::unique_ptr<Effect>> effects;
+    std::vector<std::unique_ptr<Effect>> effects; // Lista polimórfica dos efeitos ativos
 };

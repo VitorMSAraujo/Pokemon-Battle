@@ -1,18 +1,16 @@
 /*
- * Model.hpp - Modelo 3D carregado de um arquivo glTF/GLB.
+ * Model.hpp - Carregador, deformador (skinning) e renderizador de modelos glTF/GLB.
  *
  * Responsabilidades:
- *   - ler o .glb (cgltf) e criar as texturas OpenGL (stb_image);
- *   - guardar as malhas (Primitive) e fazer o skinning dos vértices na CPU;
- *   - desenhar o modelo (pipeline fixo do OpenGL 2.1: luzes, textura, blending).
+ *   - analisar o arquivo .glb via cgltf e carregar texturas em memória via stb_image;
+ *   - extrair malhas (Primitive), UVs, pesos e índices de juntas;
+ *   - executar skinning linear na CPU a cada atualização de tempo;
+ *   - renderizar o modelo no pipeline fixo do OpenGL em dois passes separados,
+ *     permitindo desenhar todos os objetos opacos da cena antes dos translúcidos:
+ *       1. drawOpaque()      : partes sólidas com iluminação e escrita no z-buffer;
+ *       2. drawTranslucent() : efeitos de fogo com blending aditivo e z-buffer somente leitura.
  *
- * A animação (esqueleto, keyframes, matrizes das juntas) fica em Skeleton.
- *
- * O desenho é dividido em dois passes (prática 03), para que a cena inteira possa
- * desenhar TODOS os opacos antes de qualquer translúcido:
- *     model.update(tempo);
- *     model.drawOpaque();        // partes sólidas: luz + z-buffer normais
- *     model.drawTranslucent();   // fogo: blend aditivo, sem escrever no z-buffer
+ * A interpolação hierárquica de keyframes é delegada à classe Skeleton.
  */
 #pragma once
 
@@ -28,24 +26,24 @@
 struct cgltf_data;
 struct cgltf_node;
 
-// Uma malha do modelo (um "primitive" do glTF).
+// Representa uma submalha ("primitive" do glTF) com seu material e buffers de vértices.
 struct Primitive {
-    const cgltf_node* node{nullptr};   // nó que contém a malha (usado nas malhas sem skin)
-    int skinIndex{-1};
-    int materialIndex{0};
-    bool isFire{false};   // material com "fire" no nome: desenhado com blending aditivo
-    bool isMask{false};   // parte "mask" do efeito de fogo (mais transparente)
+    const cgltf_node* node{nullptr};   // nó proprietário (usado em malhas rígidas sem skin)
+    int skinIndex{-1};                 // índice da skin associada (-1 se rígida)
+    int materialIndex{0};              // índice do material no glTF
+    bool isFire{false};                // true se o material contém "fire" (passe aditivo)
+    bool isMask{false};                // true se o material contém "mask" (alfa reduzido)
     int numVertices{0};
     int numIndices{0};
 
-    // Dados originais (pose de bind)
+    // Geometria original na pose de repouso (bind pose)
     std::vector<Vec3> pos0, nrm0;
     std::vector<Vec2> uv;
-    std::vector<float> weights;        // 4 pesos por vértice
-    std::vector<uint32_t> joints;      // 4 juntas por vértice
+    std::vector<float> weights;        // até 4 pesos de influência por vértice
+    std::vector<uint32_t> joints;      // até 4 índices de juntas por vértice
     std::vector<uint32_t> indices;
 
-    // Resultado do skinning (recalculado a cada quadro)
+    // Geometria deformada após o skinning no quadro atual
     std::vector<Vec3> animatedPos;
     std::vector<Vec3> animatedNrm;
 };
@@ -55,16 +53,19 @@ public:
     Model() = default;
     ~Model();
 
-    // O Model é dono do cgltf_data e das texturas: não pode ser copiado.
+    // Gerencia recursos exclusivos (cgltf_data e IDs de textura OpenGL); cópia proibida.
     Model(const Model&) = delete;
     Model& operator=(const Model&) = delete;
 
+    // Lê e valida o arquivo .gltf/.glb em memória (pode ser chamado antes da janela GLUT).
     bool loadFile(const std::string& filename);
 
-    // Cria texturas e malhas. Só pode ser chamado depois do glutCreateWindow.
+    // Cria as texturas OpenGL e extrai as malhas. Exige contexto OpenGL ativo.
     void initGLResources();
 
-    // --- Animações (delegadas ao Skeleton) ---
+    // -------------------------------------------------------------------------
+    // Controle de animações (delegado ao Skeleton)
+    // -------------------------------------------------------------------------
     void listAnimations() const { skeleton.listAnimations(); }
     int findAnimationByName(const std::string& query) const { return skeleton.findAnimationByName(query); }
     bool selectAnimation(int idx);
@@ -73,21 +74,25 @@ public:
     float getDuration() const { return skeleton.getDuration(); }
     const char* getCurrentAnimName() const { return skeleton.getCurrentAnimName(); }
 
-    // Avança a pose para o instante 'time' (segundos) e refaz o skinning.
+    // Avança a animação para o instante 'time' (segundos) e recalcula vértices e normais.
     void update(float time);
 
-    // Passe 1: partes opacas, com iluminação e z-buffer normais.
+    // Passe 1: desenha primitivas opacas com iluminação e teste/escrita de profundidade.
     void drawOpaque() const;
+
+    // Desenha apenas a geometria sólida sem materiais/texturas (usado para sombras projetadas).
     void drawSilhouette() const;
-    // Passe 2: partes translúcidas (fogo). Chamar depois dos opacos de toda a cena.
+
+    // Passe 2: desenha primitivas translúcidas (fogo) com blending aditivo.
     void drawTranslucent() const;
-    // Os dois passes em sequência (para quando só há um modelo na cena).
+
+    // Executa os dois passes em sequência (conveniência para modelos isolados).
     void draw() const { drawOpaque(); drawTranslucent(); }
 
-    // Caixa envolvente da pose atual, sem contar o fogo. false se não há vértices.
+    // Calcula a caixa envolvente (AABB) da pose atual ignorando partículas de fogo.
     bool computeBounds(Vec3& outMin, Vec3& outMax) const;
 
-    // Resumo para validar o .glb (malhas, vértices, skins, animações, texturas).
+    // Exibe no console um diagnóstico das malhas, vértices, skins, animações e texturas.
     void printSummary(const std::string& label) const;
 
 private:
@@ -100,5 +105,5 @@ private:
     Skeleton skeleton;
     std::vector<Primitive> primitives;
     std::vector<GLuint> textureIDs;
-    float elapsed{0.0f};   // tempo do último update (usado na oscilação do fogo)
+    float elapsed{0.0f};   // tempo acumulado do último update (modula a cintilação do fogo)
 };

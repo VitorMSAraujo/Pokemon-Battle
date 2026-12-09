@@ -1,18 +1,8 @@
 /*
- * MoveData.cpp - AQUI SE DEFINEM OS GOLPES.
+ * MoveData.cpp - Tabela central de cadastro dos golpes.
  *
- * Para criar um golpe novo, acrescente uma linha em defineAllMoves():
- *
- *   projectile(v, "id", "Nome na HUD", Type::Fire, dano, {r, g, b}, tamanho);
- *
- * Cada função (melee, projectile, bolt, shockwave) já devolve o golpe com valores
- * razoáveis. Para ajustar um detalhe, mexa no que ela devolve:
- *
- *   projectile(v, "flamethrower", "Lança-chamas", Type::Fire, 40, {1.0f, 0.45f, 0.08f}, 0.32f).trail = true;
- *
- * Campos que se pode ajustar: animation, minDuration, launchAt, impactAt, glow,
- * size, arc, grows, trail (veja MoveData.hpp). Depois é só listar o id do golpe
- * nos 4 golpes de um Pokémon em Species.cpp.
+ * Constrói todos os golpes do jogo com seus respectivos tipos, danos, cores,
+ * parâmetros de linha do tempo e alturas de arco de Bézier (prática 06).
  */
 #include "game/MoveData.hpp"
 
@@ -22,7 +12,7 @@ namespace {
 
 using Moves = std::vector<MoveDef>;
 
-// Valores iniciais de cada tipo de golpe
+// Cria e preenche os campos comuns de um novo golpe no vetor de definições
 MoveDef& add(Moves& v, MoveKind kind, const char* id, const char* name, Type type, int damage, Rgb color) {
     v.emplace_back();
     MoveDef& m = v.back();
@@ -36,7 +26,7 @@ MoveDef& add(Moves& v, MoveKind kind, const char* id, const char* name, Type typ
     return m;
 }
 
-// Investida: avança até o alvo; 'color' é a cor do clarão do impacto
+// Configura um golpe físico de investida (Melee): atacante avança até o alvo
 MoveDef& melee(Moves& v, const char* id, const char* name, Type type, int damage, Rgb color) {
     MoveDef& m = add(v, MoveKind::Melee, id, name, type, damage, color);
     m.animation = "Attack 1";
@@ -46,7 +36,7 @@ MoveDef& melee(Moves& v, const char* id, const char* name, Type type, int damage
     return m;
 }
 
-// Esfera em curva de Bézier; 'size' é o raio
+// Configura um golpe de projétil: esfera que viaja em curva de Bézier cúbica (prática 06)
 MoveDef& projectile(Moves& v, const char* id, const char* name, Type type, int damage, Rgb color, float size) {
     MoveDef& m = add(v, MoveKind::Projectile, id, name, type, damage, color);
     m.animation = "Attack 2";
@@ -57,7 +47,7 @@ MoveDef& projectile(Moves& v, const char* id, const char* name, Type type, int d
     return m;
 }
 
-// Raio vindo do céu; 'size' é a abertura do zigue-zague
+// Configura um golpe elétrico: raio procedural em zigue-zague que cai do céu
 MoveDef& bolt(Moves& v, const char* id, const char* name, Type type, int damage, Rgb color, float size) {
     MoveDef& m = add(v, MoveKind::Bolt, id, name, type, damage, color);
     m.animation = "Attack 2";
@@ -68,7 +58,7 @@ MoveDef& bolt(Moves& v, const char* id, const char* name, Type type, int damage,
     return m;
 }
 
-// Anéis de choque pelo chão; 'size' é o tamanho do clarão no impacto
+// Configura um golpe de onda de choque: anéis expansivos pelo chão e detritos (prática 02)
 MoveDef& shockwave(Moves& v, const char* id, const char* name, Type type, int damage, Rgb color, float size) {
     MoveDef& m = add(v, MoveKind::Shockwave, id, name, type, damage, color);
     m.animation = "Attack 2";
@@ -79,6 +69,7 @@ MoveDef& shockwave(Moves& v, const char* id, const char* name, Type type, int da
     return m;
 }
 
+// Popula o catálogo completo de golpes disponíveis no jogo
 void defineAllMoves(Moves& v) {
     // ---------------------------------------------------------------------
     // Investidas (Melee): id, nome, tipo, dano, cor do clarão
@@ -94,7 +85,7 @@ void defineAllMoves(Moves& v) {
     melee(v, "play_rough",   "Brincadeira Bruta",   Type::Fairy,    40, {1.00f, 0.65f, 0.90f});
 
     // ---------------------------------------------------------------------
-    // Projéteis (Projectile): id, nome, tipo, dano, cor, raio
+    // Projéteis (Projectile): id, nome, tipo, dano, cor, raio (trajetória em Bézier - prática 06)
     // ---------------------------------------------------------------------
     projectile(v, "energy_pulse", "Pulso de Energia", Type::Normal,   30, {0.10f, 0.60f, 1.00f}, 0.25f);
     projectile(v, "hyper_beam",   "Hiper Raio",       Type::Normal,   50, {1.00f, 0.95f, 0.80f}, 0.45f).grows = true;
@@ -136,10 +127,11 @@ void defineAllMoves(Moves& v) {
     setGlow("rock_throw",   {0.70f, 0.55f, 0.35f});
 }
 
+// Singleton interno que inicializa o catálogo uma única vez com capacidade reservada
 Moves& registry() {
     static Moves moves = [] {
         Moves v;
-        v.reserve(64);   // os ponteiros devolvidos por findMove() precisam continuar válidos
+        v.reserve(64);   // Os ponteiros devolvidos por findMove() precisam continuar válidos
         defineAllMoves(v);
         return v;
     }();
