@@ -62,9 +62,9 @@ Para experimentar as quatro famílias visuais, use Lucario para ver um projétil
 
 4. Em `Application::onDisplay`, a câmera e o céu abrem o quadro. Seguem a arena iluminada, as partes opacas dos modelos e dos golpes, os feixes e as partes translúcidas. O HUD é sobreposto em coordenadas de tela. Ao fim da partida, `ResultScreen` apresenta a animação do treinador correspondente à vitória ou à derrota.
 
-   > img:fluxograma
-   >
-   > img:maquina de estados
+   <p align="center">
+      <img src="assets/images/fluxo_maquina.png" alt="Fluxograma" width="1000"/>
+   </p>
 
 ## Estrutura do repositório
 
@@ -83,20 +83,20 @@ Para experimentar as quatro famílias visuais, use Lucario para ver um projétil
 
 ## Computação gráfica na cena
 
-| Prática | Onde observar | Demonstração |
-| --- | --- | --- |
-| **02 · Transformações e projeções** | `Camera::reshape` define a perspectiva com `gluPerspective` e `Camera::apply` posiciona o observador com `gluLookAt`. `Arena::draw` orienta os discos com a pilha de matrizes. Nos efeitos, `groundRing` combina translação e rotação de um toroide. `Hud::draw` usa `glOrtho` para manter os painéis em tela durante a órbita. [Camera](src/gfx/Camera.cpp) · [Arena](src/game/Arena.cpp) · [Efeitos](src/fx/MoveVisuals.cpp) · [HUD](src/gfx/Hud.cpp) |  |
-| **03 · Profundidade e transparência** | `Application::initGL` habilita o teste de profundidade. `onDisplay` desenha os opacos antes dos efeitos translúcidos. `Model::drawTranslucent` usa mistura aditiva e `glDepthMask(GL_FALSE)` no fogo. `Arena::draw` usa `glPolygonOffset` para o emblema coplanar. [Application](src/app/Application.cpp) · [Model](src/gfx/Model.cpp) · [Arena](src/game/Arena.cpp) |  |
-| **04 · Iluminação e materiais** | `Lighting::init` e `apply` configuram luz ambiente, duas direcionais, material com brilho especular e fontes roxas. `applyTurnSpotlight` direciona o holofote ao combatente durante a escolha ou a execução. `Arena::drawTurnSpotlightBeam` representa o cone visível com geometria translúcida. [Lighting](src/gfx/Lighting.cpp) · [Arena](src/game/Arena.cpp) |  |
-| **05 · Texturas e filtragem** | `Arena::init` e `Model::loadTextures` geram mipmaps. Em `Arena::draw`, a matriz de textura alinha cada repetição do piso a uma célula da grade, enquanto o emblema recebe uma cópia inteira da imagem. `Model::drawPrimitive` aplica as transformações de UV do material glTF quando presentes. [Arena](src/game/Arena.cpp) · [Model](src/gfx/Model.cpp) |  |
-| **06 · Curvas de Bézier** | `Battle::startAttack` posiciona os quatro pontos de controle com base no atacante, no alvo e na altura do arco. `projectileState` avalia `bezier` durante o voo. `projectileTranslucent` amostra pontos anteriores para desenhar o rastro dos golpes configurados com esse efeito. [Battle](src/game/Battle.cpp) · [Bezier](src/math/Bezier.hpp) · [MoveVisuals](src/fx/MoveVisuals.cpp) |  |
+| Prática | Onde observar |
+| --- | --- |
+| **02 · Transformações e projeções** | `Camera::reshape` define a perspectiva com `gluPerspective` e `Camera::apply` posiciona o observador com `gluLookAt`. `Arena::draw` orienta os discos com a pilha de matrizes. Nos efeitos, `groundRing` combina translação e rotação de um toroide. `Hud::draw` usa `glOrtho` para manter os painéis em tela durante a órbita. [Camera](src/gfx/Camera.cpp) · [Arena](src/game/Arena.cpp) · [Efeitos](src/fx/MoveVisuals.cpp) · [HUD](src/gfx/Hud.cpp) |
+| **03 · Profundidade e transparência** | `Application::initGL` habilita o teste de profundidade. `onDisplay` desenha os opacos antes dos efeitos translúcidos. `Model::drawTranslucent` usa mistura aditiva e `glDepthMask(GL_FALSE)` no fogo. `Arena::draw` usa `glPolygonOffset` para o emblema coplanar. [Application](src/app/Application.cpp) · [Model](src/gfx/Model.cpp) · [Arena](src/game/Arena.cpp) |
+| **04 · Iluminação e materiais** | `Lighting::init` e `apply` configuram luz ambiente, duas direcionais, material com brilho especular e fontes roxas. `applyTurnSpotlight` direciona o holofote ao combatente durante a escolha ou a execução. `Arena::drawTurnSpotlightBeam` representa o cone visível com geometria translúcida. [Lighting](src/gfx/Lighting.cpp) · [Arena](src/game/Arena.cpp) |
+| **05 · Texturas e filtragem** | `Arena::init` e `Model::loadTextures` geram mipmaps. Em `Arena::draw`, a matriz de textura alinha cada repetição do piso a uma célula da grade, enquanto o emblema recebe uma cópia inteira da imagem. `Model::drawPrimitive` aplica as transformações de UV do material glTF quando presentes. [Arena](src/game/Arena.cpp) · [Model](src/gfx/Model.cpp) |
+| **06 · Curvas de Bézier** | `Battle::startAttack` posiciona os quatro pontos de controle com base no atacante, no alvo e na altura do arco. `projectileState` avalia `bezier` durante o voo. `projectileTranslucent` amostra pontos anteriores para desenhar o rastro dos golpes configurados com esse efeito. [Battle](src/game/Battle.cpp) · [Bezier](src/math/Bezier.hpp) · [MoveVisuals](src/fx/MoveVisuals.cpp) |
 
 ## Contribuições 
 
-| Integrante | Contribuições  | 
-| --- | --- | 
+| Integrante | Contribuições  |
+| --- | --- |
 | Alysson Martim | Implementação da lógica inicial de batalha, movimentação e animação dos ataques, utilização de curvas de Bézier nas trajetórias dos projéteis e desenvolvimento da tela animada de vitória e derrota. |
-| Gabriel Lucena | Desenvolvimento da arena, aplicação de texturas e iluminação do ambiente. |
+| Gabriel Lucena | Criação do ambiente do jogo: arena circular, incluindo o piso texturizado, o emblema central, a arquibancada e o céu panorâmico. Desenvolvimento da iluminação da cena, implementando os feixes roxos da grade, o holofote que acompanha o Pokémon ativo e a projeção de sua sombra animada sobre o piso. |
 | Vitor Araújo | Adaptação dos arquivos `.glb` dos Pokémon para OpenGL com FreeGLUT, incluindo malhas, texturas e animações esqueléticas com skinning na CPU. Implementação dos tipos dos Pokémon, das mecânicas de ataque (tipo, efeitos e dano sincronizados) e dos times 3×3 com trocas. Desenvolvimento da abertura da batalha com curvas de Bézier cúbicas na câmera. |
 
 ## Dificuldades encontradas
@@ -151,5 +151,4 @@ Também foi necessário preservar e restaurar corretamente os estados do OpenGL 
 - **Áudio e apresentação:** adicionar músicas, efeitos sonoros de golpes, reações dos Pokémon e sons de interface, sincronizando o áudio com os momentos de lançamento e impacto.
 
 - **Desempenho e arquitetura:** concluir o gerenciamento dos efeitos por meio das interfaces já previstas, melhorar o reuso de recursos e estudar a migração do skinning para a GPU, reduzindo o custo de processamento por quadro.
-
 
