@@ -11,6 +11,8 @@
 
 class Lighting {
 public:
+    static constexpr float spotlightHeight = 10.0f;
+    static constexpr float sunDirection[4] = {0.6f, 1.0f, 0.8f, 0.0f};
     void init();
     void apply() const;
 		void applyTurnSpotlight(float x, float y, float z, bool enabled) const;

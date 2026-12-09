@@ -95,10 +95,10 @@ Para experimentar as quatro famílias visuais, use Lucario para ver um projétil
 
 | Integrante | Contribuições  | 
 | --- | --- | 
-| Alyssom Martim |  |
-| Gabriel Lucena |  |
-| Vitor Araújo |  |
-
+| Alysson Martim | Implementação da lógica inicial de batalha, movimentação e animação dos ataques, utilização de curvas de Bézier nas trajetórias dos projéteis e desenvolvimento da tela animada de vitória e derrota. |
+| Gabriel Lucena | Desenvolvimento da arena, aplicação de texturas e iluminação do ambiente. |
+| Vitor Araújo | Adaptação dos arquivos `.glb` dos Pokémon para OpenGL com FreeGLUT, incluindo malhas, texturas e animações esqueléticas com skinning na CPU. Implementação dos tipos dos Pokémon, das mecânicas de ataque (tipo, efeitos e dano sincronizados) e dos times 3×3 com trocas. Desenvolvimento da abertura da batalha com curvas de Bézier cúbicas na câmera. |
+s
 ## Dificuldades encontradas
 
 ### Adaptação dos modelos e animações `.glb`

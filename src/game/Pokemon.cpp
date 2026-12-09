@@ -168,6 +168,14 @@ void Pokemon::resetBattleState() {
     playIdle();
 }
 
+void Pokemon::drawShadow() const {
+    if (!model || state == PokemonState::Fainted) return;
+    glPushMatrix();
+        applyPlacement();
+        model->drawSilhouette();
+    glPopMatrix();
+}
+
 void Pokemon::drawOpaque() const {
     if (!model || state == PokemonState::Fainted) return;
     glPushMatrix();

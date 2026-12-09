@@ -78,6 +78,7 @@ public:
 
     // Passe 1: partes opacas, com iluminação e z-buffer normais.
     void drawOpaque() const;
+    void drawSilhouette() const;
     // Passe 2: partes translúcidas (fogo). Chamar depois dos opacos de toda a cena.
     void drawTranslucent() const;
     // Os dois passes em sequência (para quando só há um modelo na cena).

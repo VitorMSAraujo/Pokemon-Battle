@@ -101,7 +101,7 @@ bool Application::init(int argc, char** argv, const AppOptions& options) {
 
     // 2. Inicializar GLUT e contexto OpenGL antes de criar qualquer recurso da GPU
     glutInit(&argc, argv);
-    glutInitDisplayMode(GLUT_DOUBLE | GLUT_RGB | GLUT_DEPTH);   // DEPTH = z-buffer (prática 03)
+    glutInitDisplayMode(GLUT_DOUBLE | GLUT_RGB | GLUT_DEPTH | GLUT_STENCIL);
     glutInitWindowSize(1000, 700);
     glutInitWindowPosition(100, 100);
     glutCreateWindow("Pokémon Champions 3D");
@@ -239,7 +239,7 @@ void Application::onDisplay() {
 
         return;
     }
-    glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT); // Limpa os buffers de Cor e de Profundidade (Z-Buffer) a cada quadro (prática 03)
+    glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT | GL_STENCIL_BUFFER_BIT); // Limpa os buffers de Cor e de Profundidade (Z-Buffer) a cada quadro (prática 03)
 
     // 1. Aplica a matriz da câmara (gluPerspective + gluLookAt) (prática 02 e 06)
     camera.apply();
@@ -267,6 +267,40 @@ void Application::onDisplay() {
 
     // 4. Renderização em Dois Passes para Transparência Correta:
     //    Passo 1: Objeto Opacos (gravam normalmente no Z-buffer)
+    //    Projeta no piso a partir do holofote em (0, h, 0).
+    constexpr GLfloat h = Lighting::spotlightHeight;
+    const GLfloat shadowMatrix[] = {
+        h, 0, 0,  0,
+        0, 0, 0, -1,
+        0, 0, h,  0,
+        0, 0, 0,  h
+    };
+    glPushAttrib(GL_ENABLE_BIT | GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT |
+                 GL_STENCIL_BUFFER_BIT | GL_POLYGON_BIT | GL_CURRENT_BIT);
+    glDisable(GL_LIGHTING);
+    glDisable(GL_TEXTURE_2D);
+    glDisable(GL_CULL_FACE);
+    glEnable(GL_BLEND);
+    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+    glDepthMask(GL_FALSE);
+    glEnable(GL_POLYGON_OFFSET_FILL);
+    glPolygonOffset(-2.0f, -2.0f);  // Desenha sobre o piso e o emblema.
+    glEnable(GL_STENCIL_TEST);
+    glStencilFunc(GL_EQUAL, 1, 1);
+    glStencilOp(GL_KEEP, GL_KEEP, GL_ZERO);  // Escurece cada pixel só uma vez.
+    glColor4f(0.0f, 0.0f, 0.0f, 0.35f);
+    glPushMatrix();
+    glMultMatrixf(shadowMatrix);
+		if (spotlightActive) {
+				const Pokemon& highlighted = playerTurn ? player : opponent;
+				highlighted.drawShadow();
+		}
+    glPopMatrix();
+    glPopAttrib();
+
+    //    Pokémon em campo e efeitos em dois passes (prática 03): primeiro TODOS os
+    //    opacos, depois os translúcidos (fogo, brilhos dos golpes e das trocas), para o
+    //    blend não ser coberto por um opaco desenhado depois.
     player.drawOpaque();
     opponent.drawOpaque();
     battle.drawOpaque();

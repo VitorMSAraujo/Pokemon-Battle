@@ -278,6 +278,23 @@ void Model::loadMeshes() {
     }
 }
 
+static void drawGeometry(const Primitive& prim) {
+    glVertexPointer(3, GL_FLOAT, 0, prim.animatedPos.data());
+    if (prim.numIndices > 0) {
+        glDrawElements(GL_TRIANGLES, prim.numIndices, GL_UNSIGNED_INT, prim.indices.data());
+    } else {
+        glDrawArrays(GL_TRIANGLES, 0, prim.numVertices);
+    }
+}
+
+void Model::drawSilhouette() const {
+    glEnableClientState(GL_VERTEX_ARRAY);
+    for (const auto& prim : primitives) {
+        if (!prim.isFire && prim.numVertices > 0) drawGeometry(prim);
+    }
+    glDisableClientState(GL_VERTEX_ARRAY);
+}
+
 void Model::drawPrimitive(const Primitive& prim) const {
     if (prim.numVertices == 0) return;
 
@@ -297,13 +314,7 @@ void Model::drawPrimitive(const Primitive& prim) const {
         glBindTexture(GL_TEXTURE_2D, 0);
     }
 
-    glVertexPointer(3, GL_FLOAT, 0, prim.animatedPos.data());
     glNormalPointer(GL_FLOAT, 0, prim.animatedNrm.data());
     glTexCoordPointer(2, GL_FLOAT, 0, prim.uv.data());
-
-    if (prim.numIndices > 0) {
-        glDrawElements(GL_TRIANGLES, prim.numIndices, GL_UNSIGNED_INT, prim.indices.data());
-    } else {
-        glDrawArrays(GL_TRIANGLES, 0, prim.numVertices);
-    }
+    drawGeometry(prim);
 }
