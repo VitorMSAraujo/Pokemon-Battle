@@ -2,9 +2,11 @@
 
 Jogo de batalha por turnos desenvolvido para a disciplina de Computação Gráfica, em C++17 com OpenGL 2.1, GLU e GLUT. O jogador e o computador comandam equipes de seis Pokémon, com um de cada lado em campo. A arena circular tem piso e arquibancada texturizados, céu panorâmico e um holofote que acompanha o atacante. A partida termina quando uma equipe perde seu último Pokémon.
 
-<p align="center">
-  <img src="assets/images/pokemon_battle.png" alt="Pokemon Champions 3D" width="800"/>
-</p>
+<div align="center">
+  <a href="https://youtu.be/-UPu259hvQc?si=D1YNA5g8VoRrL9Vk">
+    <img src="assets/images/pokemon_battle.png" alt="Pokemon Champions 3D" width="800">
+  </a>
+</div>
 
 <p align="center">
    <img src="assets/images/battle1.gif" alt="Charizard vs Altaria" width="400"/>
