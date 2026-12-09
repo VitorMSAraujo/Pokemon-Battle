@@ -1,13 +1,9 @@
 /*
  * Application.hpp - Liga o GLUT ao resto do projeto.
  *
- * O GLUT é quem controla o loop principal (glutMainLoop) e chama funções
- * globais/estáticas. A Application registra esses callbacks e repassa cada
+ * A Application registra os callbacks do GLUT e repassa cada
  * evento para os módulos: Camera, Lighting, Arena, Team, Battle, Hud e Input.
  * Também calcula o deltaTime (tempo do último quadro, em segundos).
- *
- * Batalha: Team::SIZE Pokémon de cada lado (hoje 3), até um dos times ficar sem nenhum de pé.
- * A batalha abre com um voo de câmera em curvas de Bézier (Camera::startIntro).
  *
  * Teclas do jogo:
  *   1 a 4 ... golpes do Pokémon em campo (na ordem da HUD)
@@ -32,29 +28,28 @@
 #include "gfx/Lighting.hpp"
 #include "gfx/ResultScreen.hpp"
 
+// Configuração inicial de escolha dos Pokémon
 struct AppOptions {
-    // Pokémon que abre a batalha em cada lado: nome (ex.: "gengar") ou caminho de um .glb.
-    // Vazio = o primeiro de cada time em Species.cpp. Os outros 5 completam o time.
-    std::string choice[2];
+    std::string choice[2];  // Nome da espécie ou caminho do .glb para os dois lados
 };
 
 class Application {
 public:
     static Application& instance();
 
-    // Cria a janela, carrega os dois times e registra os callbacks.
+    // Cria a janela, carrega os dois times e registra os callbacks
     bool init(int argc, char** argv, const AppOptions& options);
 
-    // Entra no loop do GLUT (não retorna).
+    // Entra no loop do GLUT
     void run();
 
-    // Duração do último quadro, em segundos.
+    // Retorna o intervalo de tempo entre o quadro atual e o anterior (segundos)
     float deltaTime() const { return dt; }
 
 private:
     Application() = default;
 
-    // Funções que o GLUT chama; cada uma só repassa para o método da instância.
+    // Funções que o GLUT chama (cada uma só repassa para o método da instância)
     static void displayCb();
     static void idleCb();
     static void reshapeCb(int w, int h);
@@ -62,6 +57,7 @@ private:
     static void motionCb(int x, int y);
     static void keyboardCb(unsigned char key, int x, int y);
 
+    // Métodos internos de tratamento dos eventos do GLUT
     void onDisplay();
     void onIdle();
     void onReshape(int w, int h);
@@ -69,14 +65,16 @@ private:
     void onMotion(int x, int y);
     void onKeyboard(unsigned char key);
 
+    // Métodos de inicialização e gestão de cena
     void initGL();
     void placePokemon();
-    void startBattleIntro();   // volta a câmera à pose padrão e inicia o voo de abertura
+    void startBattleIntro();   // Inicia o voo cinemático da câmara com curvas de Bézier
     void updateTitle();
     void shutdown();
     void printHelp() const;
     HudState makeHudState() const;
 
+    // Módulos do jogo
     Team playerTeam;     // lado esquerdo
     Team opponentTeam;   // lado direito
     Battle battle{playerTeam, opponentTeam};

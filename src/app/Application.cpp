@@ -11,9 +11,8 @@
 
 namespace {
 
-constexpr float DISTANCIA_AO_CENTRO = 2.5f;   // cada lado fica a este valor (em x) do centro
-constexpr float DT_MAXIMO = 0.1f;             // evita saltos se a janela travar
-
+constexpr float DISTANCIA_AO_CENTRO = 2.5f;   // Distância de cada Pokémon em X em relação ao centro da arena
+constexpr float DT_MAXIMO = 0.1f;             // Limite máximo do deltaTime para evitar saltos na animação
 std::string toLower(std::string s) {
     std::transform(s.begin(), s.end(), s.begin(), [](unsigned char c) { return std::tolower(c); });
     return s;
@@ -24,10 +23,6 @@ bool endsWith(const std::string& s, const std::string& suffix) {
 }
 
 // Monta a lista de .glb de um time (até 6), com 'escolha' abrindo a batalha.
-//   escolha vazia -> ordem de Species.cpp
-//   "gengar"      -> assets/models/team_2/gengar.glb vai para a frente da lista
-//   "x/y/a.glb"   -> o próprio caminho vai para a frente da lista
-// Devolve lista vazia (e avisa) se a escolha não existir.
 std::vector<std::string> montarTime(const std::string& escolha, int time) {
     std::vector<std::string> caminhos;
     std::string chaveDaFrente;
@@ -144,20 +139,17 @@ void Application::initGL() {
     glClearColor(0.07f, 0.09f, 0.14f, 1.0f);
     glEnable(GL_DEPTH_TEST);   // visibilidade com z-buffer (prática 03)
     glEnable(GL_CULL_FACE);
-    glTexEnvf(GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_MODULATE);
+    glTexEnvf(GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_MODULATE); // Modulação da textura com iluminação (prática 05)
     glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
 }
 
-// Os dois lados ficam frente a frente no eixo x, cada um virado para o outro.
-// Os modelos glTF olham para +z; girar 90 graus em y os vira para +x, e -90 para -x.
-// Todos os membros de um time usam o mesmo lugar: só o que está em campo aparece.
+// Aplica transformações geométricas (Translação e Rotação em Y) para posicionar os modelos (prática 02)
 void Application::placePokemon() {
     playerTeam.place({-DISTANCIA_AO_CENTRO, 0.0f, 0.0f}, {0.0f, 90.0f, 0.0f});
     opponentTeam.place({DISTANCIA_AO_CENTRO, 0.0f, 0.0f}, {0.0f, -90.0f, 0.0f});
 }
 
-// A batalha abre com a câmera voando pela arena em curvas de Bézier (prática 06):
-// visão ampla -> oponente -> jogador -> pose da batalha. ENTER pula.
+// A batalha abre com a câmera voando pela arena em curvas de Bézier (prática 06)
 void Application::startBattleIntro() {
     camera.resetPose();
     camera.startIntro(playerTeam.active().transform.position,
@@ -203,7 +195,7 @@ void Application::printHelp() const {
     std::cout << "\n";
 }
 
-// Reúne o que a HUD precisa: os 6 slots de cada time, o menu aberto e a mensagem do momento.
+// Reúne o que a HUD precisa: até 6 slots de cada time, o menu aberto e a mensagem do momento
 HudState Application::makeHudState() const {
     HudState st;
     preencherSlots(st.playerTeam, playerTeam);
@@ -217,7 +209,7 @@ HudState Application::makeHudState() const {
         st.menuMode = HudMenuMode::Moves;
     }
 
-    // "Charizard usou Lança-chamas!", "Vai, Gengar!"... (a HUD já cuida do resto)
+    // "Charizard usou Lança-chamas!", "Vai, Gengar!"... 
     if (!paused && battle.isBusy()) {
         st.customMessage = battle.statusMessage();
     }
@@ -247,16 +239,18 @@ void Application::onDisplay() {
 
         return;
     }
-    glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+    glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT); // Limpa os buffers de Cor e de Profundidade (Z-Buffer) a cada quadro (prática 03)
 
-    camera.apply();     // 1. câmera
+    // 1. Aplica a matriz da câmara (gluPerspective + gluLookAt) (prática 02 e 06)
+    camera.apply();
     arena.drawSky();
-    lighting.apply();   // 2. luzes (depois da câmera)
+    // 2. Aplica as fontes de iluminação da arena (prática 04)
+    lighting.apply();
 
     Pokemon& player = playerTeam.active();
     Pokemon& opponent = opponentTeam.active();
 
-    // Holofote no pokemon
+    // Aplica o Spotlight (luz tipo lanterna) sobre o Pokémon do turno ativo (prática 04)
 		const auto state = battle.getState();
 		const bool playerTurn = battle.isPlayerTurn();
 
@@ -268,11 +262,11 @@ void Application::onDisplay() {
 		const auto& position = (playerTurn ? player : opponent).transform.position;
 		lighting.applyTurnSpotlight(position.x, position.y, position.z, spotlightActive);
 
-    arena.draw();       // 3. cenário
+    // 3. Desenha o cenário (Arena)
+    arena.draw();
 
-    // 4. Pokémon em campo e efeitos em dois passes (prática 03): primeiro TODOS os
-    //    opacos, depois os translúcidos (fogo, brilhos dos golpes e das trocas), para o
-    //    blend não ser coberto por um opaco desenhado depois.
+    // 4. Renderização em Dois Passes para Transparência Correta:
+    //    Passo 1: Objeto Opacos (gravam normalmente no Z-buffer)
     player.drawOpaque();
     opponent.drawOpaque();
     battle.drawOpaque();
@@ -280,11 +274,13 @@ void Application::onDisplay() {
 				arena.drawTurnSpotlightBeam(position.x, position.y, position.z);
 		}
     arena.drawLightGrid();
+
+    //    Passo 2: Objetos Translúcidos/Partículas (desativam a escrita no Z-buffer com glDepthMask(GL_FALSE))
     player.drawTranslucent();
     opponent.drawTranslucent();
     battle.drawTranslucent();
 
-    // Durante o voo de câmera a HUD fica escondida (só a cena)
+    // 5. Desenha a Interface 2D (HUD) em projeção Ortográfica (glOrtho) (prática 02)
     if (!camera.isCinematic()) {
         hud.draw(player, opponent, battle, paused, makeHudState());
     }
@@ -292,13 +288,16 @@ void Application::onDisplay() {
     glutSwapBuffers();
 }
 
+// -----------------------------------------------------------------------------
+// Loop do Jogo / Atualização (onIdle)
+// -----------------------------------------------------------------------------
 void Application::onIdle() {
-    // deltaTime em segundos
+    // Cálculo do tempo decorrido (deltaTime em segundos)
     int currentMs = glutGet(GLUT_ELAPSED_TIME);
     dt = std::min((currentMs - lastMs) / 1000.0f, DT_MAXIMO);
     lastMs = currentMs;
 
-    // Voo de câmera da abertura
+    // Atualização da animação da câmara em Bézier (prática 06)
     if (!paused) {
         camera.update(dt);
     }
@@ -324,7 +323,7 @@ void Application::onIdle() {
     }
 
     updateTitle();
-    glutPostRedisplay();
+    glutPostRedisplay();    // Solicita o redesenho da tela ao GLUT
 }
 
 void Application::onReshape(int w, int h) {

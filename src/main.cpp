@@ -23,6 +23,7 @@ int main(int argc, char** argv) {
         options.choice[n++] = arg;
     }
 
+    // Gerênciamento delegado ao Application
     Application& app = Application::instance();
     if (!app.init(argc, argv, options)) return 1;
 
